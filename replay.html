@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Game Replay Viewer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Courier New', monospace; background: #001122; color: #0ff; overflow: hidden; }
+    
+    #canvas { display: block; width: 100%; height: 100vh; }
+    
+    #hud { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    
+    #controls { 
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.8); border: 2px solid #0ff; border-radius: 8px;
+      padding: 15px 25px; display: flex; align-items: center; gap: 15px;
+      z-index: 100; pointer-events: auto; flex-wrap: wrap; max-width: 90%;
+    }
+    
+    .control-btn { 
+      background: #0ff; color: #000; border: none; padding: 8px 16px;
+      cursor: pointer; font-weight: bold; border-radius: 4px; font-size: 12px;
+    }
+    .control-btn:hover { background: #0dd; }
+    .control-btn:active { opacity: 0.7; }
+    
+    #timeline { 
+      flex: 1; min-width: 200px; background: rgba(0,255,255,0.1); border: 1px solid #0ff;
+      height: 6px; border-radius: 3px; cursor: pointer; position: relative;
+    }
+    
+    #timelineProgress {
+      background: #0f0; height: 100%; border-radius: 3px; width: 0%;
+    }
+    
+    #timeDisplay { font-size: 12px; width: 80px; text-align: center; }
+    
+    #playerSelector {
+      background: rgba(0,255,255,0.1); border: 1px solid #0ff; color: #0ff;
+      padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;
+    }
+    
+    #info {
+      position: absolute; top: 20px; left: 20px; background: rgba(0,0,0,0.8);
+      border: 1px solid #0ff; border-radius: 4px; padding: 15px;
+      font-size: 12px; max-width: 300px;
+    }
+    
+    .info-row { display: flex; justify-content: space-between; margin: 5px 0; }
+    .info-label { color: #aaa; }
+    .info-value { color: #0f0; font-weight: bold; }
+    
+    #rankings {
+      position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.8);
+      border: 1px solid #0ff; border-radius: 4px; padding: 15px;
+      font-size: 11px; max-width: 250px;
+    }
+    
+    .rank-entry { margin: 5px 0; }
+    .rank-num { color: #aaa; }
+    .rank-name { color: #0ff; }
+    .rank-kills { color: #0f0; }
+  </style>
+</head>
+<body>
+
+  <canvas id="canvas"></canvas>
+  <div id="hud">
+    <div id="info">
+      <div class="info-row"><span class="info-label">Replay ID:</span> <span class="info-value" id="replayId">-</span></div>
+      <div class="info-row"><span class="info-label">Duration:</span> <span class="info-value" id="duration">0s</span></div>
+      <div class="info-row"><span class="info-label">Winner:</span> <span class="info-value" id="winner">-</span></div>
+    </div>
+    
+    <div id="rankings">
+      <div style="color: #0ff; font-weight: bold; margin-bottom: 10px;">RANKINGS</div>
+      <div id="rankingsList"></div>
+    </div>
+    
+    <div id="controls">
+      <button class="control-btn" id="playBtn" onclick="togglePlayPause()">⏸ PAUSE</button>
+      <button class="control-btn" onclick="setPlaySpeed(0.5)">0.5x</button>
+      <button class="control-btn" onclick="setPlaySpeed(1)">1x</button>
+      <button class="control-btn" onclick="setPlaySpeed(2)">2x</button>
+      <div id="timeline"></div>
+      <div id="timeDisplay">0s / 0s</div>
+      <select id="playerSelector" onchange="switchCamera()">
+        <option value="">🎥 Free Camera</option>
+      </select>
+      <button class="control-btn" onclick="window.location.href='/lobby'">Back</button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+    // ════════════════════════════════════════════════════════════════════════════════
+    // REPLAY VIEWER — exact visualization like game.html
+    // ════════════════════════════════════════════════════════════════════════════════
+
+    let scene, camera, renderer;
+    let replay = null;
+    let currentTime = 0;
+    let isPlaying = false;
+    let playSpeed = 1;
+    let eventIndex = 0;
+    let remotePlayers = {};
+    let walls = [];
+    let selectedPlayerId = null;
+    let lastFrameTime = 0;
+    
+    const PLAYER_EYE_HEIGHT = 1.7;
+    const ENEMY_GROUND_Y = 0.0;
+    const BOUNDARY = 50;
+
+    async function loadReplay() {
+      const params = new URLSearchParams(window.location.search);
+      const replayId = params.get('id');
+      
+      if (!replayId) {
+        alert('No replay ID');
+        window.location.href = '/lobby';
+        return;
+      }
+      
+      try {
+        const response = await fetch(`/replays/${replayId}`);
+        const result = await response.json();
+        
+        if (!result.success) {
+          alert('Replay not found');
+          window.location.href = '/lobby';
+          return;
+        }
+        
+        replay = result.replay;
+        console.log('[REPLAY LOADED]', replay.events.length, 'events');
+        
+        document.getElementById('replayId').textContent = replayId.substring(0, 20);
+        document.getElementById('duration').textContent = (replay.duration / 1000).toFixed(1) + 's';
+        document.getElementById('winner').textContent = replay.winner;
+        
+        const rankingsList = document.getElementById('rankingsList');
+        rankingsList.innerHTML = (replay.rankings || [])
+          .slice(0, 5)
+          .map((p, i) => `<div class="rank-entry ${i === 0 ? 'winner' : ''}"><span class="rank-rank">#${i+1}</span> <span class="rank-name">${p.username}</span> <span class="rank-kills">${p.kills}K</span></div>`)
+          .join('');
+        
+        const selector = document.getElementById('playerSelector');
+        Object.keys(replay.players).forEach(pid => {
+          const opt = document.createElement('option');
+          opt.value = pid;
+          opt.textContent = replay.players[pid].username;
+          selector.appendChild(opt);
+        });
+        
+        initThreeJS();
+        buildWorld();
+        setupReplayScene();
+        
+        animate();
+      } catch (err) {
+        console.error('[ERROR]', err);
+        alert('Error: ' + err.message);
+      }
+    }
+
+    function initThreeJS() {
+      const canvas = document.getElementById('canvas');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x001122);
+      scene.fog = new THREE.Fog(0x001122, 150, 250);
+      
+      camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.set(0, PLAYER_EYE_HEIGHT, 30);
+      
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowShadowMap;
+      
+      const dLight = new THREE.DirectionalLight(0xffffff, 0.8);
+      dLight.position.set(60, 80, 60);
+      dLight.castShadow = true;
+      dLight.shadow.mapSize.width = 2048;
+      dLight.shadow.mapSize.height = 2048;
+      dLight.shadow.camera.left = -80;
+      dLight.shadow.camera.right = 80;
+      dLight.shadow.camera.top = 80;
+      dLight.shadow.camera.bottom = -80;
+      dLight.shadow.camera.far = 200;
+      scene.add(dLight);
+      
+      const aLight = new THREE.AmbientLight(0xffffff, 0.5);
+      scene.add(aLight);
+      
+      const grid = new THREE.GridHelper(100, 50, 0x0044aa, 0x002266);
+      scene.add(grid);
+      
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    function buildWorld() {
+      const wallMat = new THREE.MeshLambertMaterial({ color: 0x2a3a4a });
+      const coverMat = new THREE.MeshLambertMaterial({ color: 0x3a4a3a });
+      const crateMatA = new THREE.MeshLambertMaterial({ color: 0x5a4020 });
+      const crateMatB = new THREE.MeshLambertMaterial({ color: 0x4a5030 });
+
+      function addBox(mat, x, y, z, w, h, d) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData = { isWall: true };
+        scene.add(mesh);
+      }
+
+      addBox(wallMat, 0, 10, -BOUNDARY, 100, 20, 2);
+      addBox(wallMat, 0, 10, BOUNDARY, 100, 20, 2);
+      addBox(wallMat, BOUNDARY, 10, 0, 2, 20, 100);
+      addBox(wallMat, -BOUNDARY, 10, 0, 2, 20, 100);
+
+      addBox(coverMat, 0, 2, 0, 14, 4, 2.5);
+      addBox(coverMat, 6, 2, 4, 2.5, 4, 8);
+      addBox(coverMat, -6, 2, -4, 2.5, 4, 8);
+
+      if (replay && replay.mapData && Array.isArray(replay.mapData)) {
+        replay.mapData.forEach(box => {
+          const mat = box.type === 'cover' ? coverMat : (box.type === 'crateA' ? crateMatA : crateMatB);
+          addBox(mat, box.x, box.y, box.z, box.w, box.h, box.d);
+        });
+      }
+    }
+
+    function createEnemyCharacter(spawnPos) {
+      const group = new THREE.Group();
+      const yellow = new THREE.MeshLambertMaterial({ color: 0xf0c020 });
+      const dark = new THREE.MeshLambertMaterial({ color: 0x806010 });
+      const eyeM = new THREE.MeshBasicMaterial({ color: 0x000000 });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.4), yellow);
+      body.position.y = 0.8;
+      body.castShadow = true;
+      group.add(body);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), yellow);
+      head.position.y = 1.45;
+      head.castShadow = true;
+      group.add(head);
+
+      const eg = new THREE.BoxGeometry(0.09, 0.07, 0.05);
+      const eL = new THREE.Mesh(eg, eyeM);
+      eL.position.set(-0.12, 1.48, 0.22);
+      group.add(eL);
+      const eR = new THREE.Mesh(eg, eyeM);
+      eR.position.set(0.12, 1.48, 0.22);
+      group.add(eR);
+
+      const legG = new THREE.BoxGeometry(0.22, 0.6, 0.22);
+      const legLPivot = new THREE.Group();
+      legLPivot.position.set(-0.17, 0.4, 0);
+      const legL = new THREE.Mesh(legG, dark);
+      legL.castShadow = true;
+      legL.position.y = -0.3;
+      legLPivot.add(legL);
+      const legRPivot = new THREE.Group();
+      legRPivot.position.set(0.17, 0.4, 0);
+      const legR = new THREE.Mesh(legG, dark);
+      legR.castShadow = true;
+      legR.position.y = -0.3;
+      legRPivot.add(legR);
+      group.add(legLPivot);
+      group.add(legRPivot);
+
+      group.position.copy(spawnPos);
+      scene.add(group);
+
+      return {
+        body: group,
+        pos: spawnPos.clone(),
+        rotation: { x: 0, y: 0, z: 0 },
+      };
+    }
+
+    function setupReplayScene() {
+      Object.keys(replay.players).forEach(pid => {
+        const playerData = replay.players[pid];
+        const spawnPos = playerData.startPos ? new THREE.Vector3(playerData.startPos.x, ENEMY_GROUND_Y, playerData.startPos.z) : new THREE.Vector3(0, 0, 0);
+        
+        const model = createEnemyCharacter(spawnPos);
+        remotePlayers[pid] = {
+          ...model,
+          pid: pid,
+          username: playerData.username,
+          hp: 100,
+          alive: true,
+          kills: 0,
+        };
+      });
+    }
+
+    function updateReplay(deltaMS) {
+      if (!replay) return;
+
+      currentTime += deltaMS * playSpeed;
+
+      if (currentTime > replay.duration) {
+        currentTime = replay.duration;
+        isPlaying = false;
+        document.getElementById('playBtn').textContent = '▶ PLAY';
+      }
+
+      while (eventIndex < replay.events.length && replay.events[eventIndex].timestamp <= currentTime) {
+        const event = replay.events[eventIndex];
+        processReplayEvent(event);
+        eventIndex++;
+      }
+
+      Object.keys(remotePlayers).forEach(pid => {
+        const p = remotePlayers[pid];
+        if (p.body) {
+          p.body.position.copy(p.pos);
+          if (!p.alive) {
+            p.body.position.y -= 5;
+          }
+        }
+      });
+
+      if (selectedPlayerId && remotePlayers[selectedPlayerId]) {
+        const p = remotePlayers[selectedPlayerId];
+        const target = new THREE.Vector3(p.pos.x, PLAYER_EYE_HEIGHT, p.pos.z);
+        camera.position.lerp(target, 0.12);
+        camera.lookAt(p.pos.x, p.pos.y + 0.5, p.pos.z);
+      } else {
+        const angle = currentTime / 5000;
+        camera.position.x = Math.sin(angle) * 40;
+        camera.position.z = Math.cos(angle) * 40;
+        camera.lookAt(0, 5, 0);
+      }
+
+      const secs = (currentTime / 1000).toFixed(1);
+      const totalSecs = (replay.duration / 1000).toFixed(1);
+      document.getElementById('timeDisplay').textContent = `${secs}s / ${totalSecs}s`;
+      document.getElementById('timelineProgress').style.width = (currentTime / replay.duration * 100) + '%';
+    }
+
+    function processReplayEvent(event) {
+      const data = event.data;
+      
+      switch (event.type) {
+        case 'playerMoved':
+          if (remotePlayers[data.playerId]) {
+            remotePlayers[data.playerId].pos = new THREE.Vector3(data.position.x, data.position.y, data.position.z);
+            remotePlayers[data.playerId].alive = data.alive;
+          }
+          break;
+
+        case 'playerKilled':
+          if (remotePlayers[data.victimId]) {
+            remotePlayers[data.victimId].alive = false;
+          }
+          if (remotePlayers[data.shooterId]) {
+            remotePlayers[data.shooterId].kills++;
+          }
+          break;
+      }
+    }
+
+    function togglePlayPause() {
+      isPlaying = !isPlaying;
+      document.getElementById('playBtn').textContent = isPlaying ? '⏸ PAUSE' : '▶ PLAY';
+    }
+
+    function setPlaySpeed(speed) {
+      playSpeed = speed;
+    }
+
+    function switchCamera() {
+      const selector = document.getElementById('playerSelector');
+      selectedPlayerId = selector.value || null;
+    }
+
+    document.getElementById('timeline').addEventListener('click', (e) => {
+      if (!replay) return;
+      const rect = e.target.getBoundingClientRect();
+      const percent = (e.clientX - rect.left) / rect.width;
+      currentTime = Math.max(0, Math.min(replay.duration, percent * replay.duration));
+      eventIndex = 0;
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const now = performance.now();
+      const deltaMS = lastFrameTime ? (now - lastFrameTime) : 16;
+      lastFrameTime = now;
+
+      if (isPlaying && replay) {
+        updateReplay(deltaMS);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('load', loadReplay);
+  </script>
+
+    async function loadReplay() {
+      const params = new URLSearchParams(window.location.search);
+      const replayId = params.get('id');
+      
+      if (!replayId) {
+        alert('No replay ID provided');
+        window.location.href = '/lobby';
+        return;
+      }
+      
+      try {
+        const response = await fetch(`/replays/${replayId}`);
+        const result = await response.json();
+        
+        if (!result.success) {
+          alert('Replay not found');
+          window.location.href = '/lobby';
+          return;
+        }
+        
+        replay = result.replay;
+        console.log('[REPLAY LOADED]', replay);
+        
+        document.getElementById('replayId').textContent = replayId;
+        document.getElementById('duration').textContent = (replay.duration / 1000).toFixed(1) + 's';
+        document.getElementById('winner').textContent = replay.winner;
+        
+        // Display rankings
+        const rankingsList = document.getElementById('rankingsList');
+        rankingsList.innerHTML = (replay.rankings || [])
+          .slice(0, 5)
+          .map((p, i) => `<div class="rank-entry"><span class="rank-num">#${i+1}</span> <span class="rank-name">${p.username}</span> <span class="rank-kills">${p.kills}K</span></div>`)
+          .join('');
+        
+        // Populate player selector
+        const selector = document.getElementById('playerSelector');
+        Object.keys(replay.players).forEach(pid => {
+          const option = document.createElement('option');
+          option.value = pid;
+          option.textContent = replay.players[pid].username;
+          selector.appendChild(option);
+        });
+        
+        // FIX #5 (Perf): cache DOM setelah elemen tersedia
+        elTimeDisplay = document.getElementById('timeDisplay');
+        elTimelineProgress = document.getElementById('timelineProgress');
+
+        // Initialize Three.js
+        initThreeJS();
+        setupReplayScene();
+        animate();
+      } catch (err) {
+        console.error('Error loading replay:', err);
+        alert('Error loading replay');
+      }
+    }
+
+    function initThreeJS() {
+      const canvas = document.getElementById('canvas');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x001122);
+      
+      camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.set(0, PLAYER_HEIGHT, 0);
+      
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      
+      // Lighting
+      const light1 = new THREE.DirectionalLight(0xffffff, 0.6);
+      light1.position.set(50, 80, 50);
+      light1.castShadow = true;
+      scene.add(light1);
+      
+      const light2 = new THREE.AmbientLight(0xffffff, 0.4);
+      scene.add(light2);
+      
+      // Grid helper
+      const grid = new THREE.GridHelper(200, 40);
+      scene.add(grid);
+    }
+
+    function setupReplayScene() {
+      if (!replay) return;
+      
+      // Add map data if available
+      if (replay.mapData && replay.mapData.walls) {
+        replay.mapData.walls.forEach(w => {
+          const geo = new THREE.BoxGeometry(w.width, w.height, w.depth);
+          const mat = new THREE.MeshLambertMaterial({ color: 0x44aa44 });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(w.x, w.y, w.z);
+          walls.push(mesh);
+          scene.add(mesh);
+        });
+      }
+      
+      // Create player models
+      Object.keys(replay.players).forEach(pid => {
+        const playerData = replay.players[pid];
+        const geo = new THREE.CylinderGeometry(0.3, 0.3, PLAYER_HEIGHT, 8);
+        const mat = new THREE.MeshLambertMaterial({ color: 0xff6600 });
+        const mesh = new THREE.Mesh(geo, mat);
+        
+        if (playerData.startPos) {
+          mesh.position.set(playerData.startPos.x, ENEMY_HEIGHT, playerData.startPos.z);
+        }
+        
+        scene.add(mesh);
+        
+        remotePlayers[pid] = {
+          mesh: mesh,
+          position: playerData.startPos ? { ...playerData.startPos } : { x: 0, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0 },
+          visible: true,
+          alive: true,
+        };
+      });
+    }
+
+    function updateReplay(deltaMS) {
+      if (!replay) return;
+      
+      currentTime += deltaMS * playSpeed;
+      
+      // Stop at end
+      if (currentTime > replay.duration) {
+        currentTime = replay.duration;
+        isPlaying = false;
+        document.getElementById('playBtn').textContent = '▶ PLAY';
+      }
+      
+      // Process events up to current time
+      while (eventIndex < replay.events.length && replay.events[eventIndex].timestamp <= currentTime) {
+        const event = replay.events[eventIndex];
+        processReplayEvent(event);
+        eventIndex++;
+      }
+      
+      // Update player positions
+      Object.keys(remotePlayers).forEach(pid => {
+        const player = remotePlayers[pid];
+        if (player.mesh) {
+          player.mesh.position.set(player.position.x, ENEMY_HEIGHT + (player.alive ? 0 : -10), player.position.z);
+          player.mesh.visible = player.visible && player.alive;
+        }
+      });
+      
+      // FIX #4 (Perf): reuse _camTarget daripada buat new THREE.Vector3 tiap frame
+      if (selectedPlayer && remotePlayers[selectedPlayer]) {
+        const pos = remotePlayers[selectedPlayer].position;
+        _camTarget.set(pos.x, pos.y + PLAYER_HEIGHT, pos.z);
+        camera.position.lerp(_camTarget, 0.1);
+        camera.lookAt(pos.x, pos.y + 0.5, pos.z);
+      }
+      
+      // FIX #5 (Perf): gunakan cached DOM reference
+      const secs = (currentTime / 1000).toFixed(1);
+      const totalSecs = (replay.duration / 1000).toFixed(1);
+      elTimeDisplay.textContent = `${secs}s / ${totalSecs}s`;
+      elTimelineProgress.style.width = (currentTime / replay.duration * 100) + '%';
+    }
+
+    function processReplayEvent(event) {
+      switch (event.type) {
+        case 'playerMoved':
+          if (remotePlayers[event.data.playerId]) {
+            remotePlayers[event.data.playerId].position = { ...event.data.position };
+            remotePlayers[event.data.playerId].alive = event.data.alive;
+          }
+          break;
+        
+        case 'playerKilled':
+          if (remotePlayers[event.data.victimId]) {
+            remotePlayers[event.data.victimId].alive = false;
+          }
+          break;
+        
+        case 'bulletFired':
+          // Could visualize bullet trails
+          break;
+        
+        case 'grenadeThrown':
+          // Could visualize grenades
+          break;
+        
+        case 'grenadeExploded':
+          // Could show explosion effect
+          break;
+      }
+    }
+
+    function togglePlayPause() {
+      isPlaying = !isPlaying;
+      document.getElementById('playBtn').textContent = isPlaying ? '⏸ PAUSE' : '▶ PLAY';
+    }
+
+    function setPlaySpeed(speed) {
+      playSpeed = speed;
+    }
+
+    function switchPlayer() {
+      const selector = document.getElementById('playerSelector');
+      selectedPlayer = selector.value || null;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      
+      const now = performance.now();
+      // FIX #3: cap deltaMS agar tidak loncat saat tab tidak aktif (max 100ms)
+      const rawDelta = lastFrameTime ? now - lastFrameTime : 16;
+      const deltaMS = Math.min(rawDelta, 100);
+      lastFrameTime = now;
+      
+      if (isPlaying) {
+        updateReplay(deltaMS);
+      }
+      
+      renderer.render(scene, camera);
+    }
+
+    // FIX #6: guard replay null saat timeline diklik sebelum data loaded
+    // FIX #2: reset player state saat scrub timeline
+    document.getElementById('timeline').addEventListener('click', (e) => {
+      if (!replay) return; // guard: belum loaded
+
+      const rect = e.target.getBoundingClientRect();
+      const percent = (e.clientX - rect.left) / rect.width;
+      currentTime = percent * replay.duration;
+      eventIndex = 0;
+
+      // FIX #2: reset posisi & status semua player ke kondisi awal
+      Object.keys(remotePlayers).forEach(pid => {
+        const startPos = replay.players[pid].startPos || { x: 0, y: 0, z: 0 };
+        remotePlayers[pid].position = { ...startPos };
+        remotePlayers[pid].alive = true;
+      });
+    });
+
+    // Handle window resize
+    window.addEventListener('resize', () => {
+      if (renderer) {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+    });
+
+    // Load replay on page load
+    window.addEventListener('load', loadReplay);
+  </script>
+
+</body>
+</html>

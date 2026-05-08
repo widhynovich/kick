@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="screen-orientation" content="landscape">
+  <title>ARENA LOBBY</title>
+  <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Barlow+Condensed:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold: #f0a500;
+      --gold-dim: #8a6800;
+      --bg:  #09090b;
+      --bg2: #0f1014;
+      --bg3: #14161d;
+      --bg4: #1c1f28;
+      --border: rgba(240,165,0,0.18);
+      --border-hi: rgba(240,165,0,0.6);
+      --text: #bfc2cc;
+      --dim: #4a5060;
+      --red: #e05050;
+      --green: #50c060;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:var(--bg); color:var(--text); font-family:'Rajdhani',sans-serif; height:100vh; overflow:hidden; display:flex; flex-direction:column; }
+
+    /* ── NAVBAR ── */
+    .navbar { flex-shrink:0; height:54px; background:rgba(9,9,11,0.98); border-bottom:1px solid var(--border-hi); display:flex; align-items:center; padding:0 32px; }
+    .nav-logo { font-family:'Barlow Condensed',sans-serif; font-size:20px; font-weight:800; letter-spacing:5px; margin-right:48px; white-space:nowrap; }
+    .nav-logo .ic { color:var(--gold); text-shadow:0 0 16px rgba(240,165,0,0.55); }
+    .nav-logo .tx { color:#fff; }
+    .nav-tabs { display:flex; height:100%; gap:2px; }
+    .nav-tab { height:100%; padding:0 26px; background:transparent; border:none; border-bottom:2px solid transparent; color:var(--dim); font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:600; letter-spacing:2.5px; text-transform:uppercase; cursor:pointer; transition:color .2s,border-color .2s; }
+    .nav-tab:hover { color:var(--text); }
+    .nav-tab.active { color:var(--gold); border-bottom-color:var(--gold); }
+    .nav-right { margin-left:auto; display:flex; align-items:center; gap:20px; }
+    .nav-user { display:flex; align-items:center; gap:10px; font-size:14px; font-weight:600; }
+    .nav-avatar { width:28px; height:28px; background:linear-gradient(135deg,var(--gold),var(--gold-dim)); border-radius:2px; display:flex; align-items:center; justify-content:center; font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:800; color:#000; }
+    .nav-pts { font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:700; letter-spacing:1px; color:var(--gold); background:rgba(240,165,0,0.08); border:1px solid var(--border); padding:4px 14px; }
+    .btn-logout { font-family:'Barlow Condensed',sans-serif; font-size:12px; font-weight:700; letter-spacing:2px; text-transform:uppercase; padding:5px 16px; background:transparent; border:1px solid rgba(224,80,80,0.4); color:var(--red); cursor:pointer; transition:all .2s; }
+    .btn-logout:hover { background:rgba(224,80,80,0.1); border-color:var(--red); }
+
+    /* ── PAGE GRID ── */
+    .page { flex:1; min-height:0; display:grid; grid-template-columns:340px 1fr; }
+
+    /* ── LEFT COLUMN ── */
+    .left-col { border-right:1px solid var(--border); background:var(--bg2); display:flex; flex-direction:column; overflow:hidden; }
+    .char-wrap { position:relative; flex:0 0 55%; min-height:0; overflow:hidden; background:linear-gradient(180deg,#0b0d12 0%,#080a0e 100%); border-bottom:1px solid var(--border); }
+    .char-grid { position:absolute; inset:0; background-image:linear-gradient(rgba(240,165,0,.033) 1px,transparent 1px),linear-gradient(90deg,rgba(240,165,0,.033) 1px,transparent 1px); background-size:36px 36px; pointer-events:none; }
+    .char-glow { position:absolute; bottom:-30px; left:50%; transform:translateX(-50%); width:260px; height:260px; background:radial-gradient(ellipse,rgba(240,165,0,.14) 0%,transparent 68%); pointer-events:none; }
+    .char-tag { position:absolute; top:16px; left:0; right:0; text-align:center; z-index:2; font-family:'Barlow Condensed',sans-serif; font-size:10px; font-weight:600; letter-spacing:5px; color:var(--gold-dim); text-transform:uppercase; }
+    #three-canvas { width:100%; height:100%; display:block; position:relative; z-index:1; cursor:grab; }
+    #three-canvas:active { cursor:grabbing; }
+    .char-hint { position:absolute; bottom:12px; left:0; right:0; text-align:center; z-index:2; font-family:'Barlow Condensed',sans-serif; font-size:9px; letter-spacing:2px; color:var(--dim); text-transform:uppercase; }
+    .left-cards { flex:1; min-height:0; overflow-y:auto; padding:24px 20px; display:flex; flex-direction:column; gap:20px; }
+
+    /* ── CARD ── */
+    .card { background:var(--bg3); border:1px solid var(--border); flex-shrink:0; }
+    .card-head { padding:13px 18px 11px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+    .card-bar { width:3px; height:13px; background:var(--gold); flex-shrink:0; }
+    .card-title { font-family:'Barlow Condensed',sans-serif; font-size:10px; font-weight:700; letter-spacing:3px; color:var(--gold); text-transform:uppercase; }
+    .card-body { padding:20px; }
+
+    /* ── STATS ── */
+    .stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .stat-item { background:var(--bg4); border:1px solid var(--border); padding:16px 12px; text-align:center; }
+    .stat-lbl { font-family:'Barlow Condensed',sans-serif; font-size:9px; letter-spacing:2px; color:var(--dim); text-transform:uppercase; margin-bottom:8px; }
+    .stat-val { font-family:'Barlow Condensed',sans-serif; font-size:26px; font-weight:700; color:var(--gold); line-height:1; }
+
+    /* ── ONLINE LIST ── */
+    .online-list { display:flex; flex-direction:column; }
+    .online-item { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid rgba(240,165,0,.06); font-size:13px; font-weight:500; }
+    .online-item:last-child { border-bottom:none; }
+    .online-dot { width:6px; height:6px; background:var(--green); border-radius:50%; flex-shrink:0; box-shadow:0 0 5px var(--green); }
+    .online-name { flex:1; }
+    .online-id { font-size:11px; color:var(--dim); font-family:'Barlow Condensed',sans-serif; }
+
+    /* ── RIGHT COLUMN ── */
+    .right-col { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+    .right-content { flex:1; min-height:0; overflow-y:auto; padding:36px 40px; display:flex; flex-direction:column; gap:32px; }
+
+    /* ── LOBBY PAGE ── */
+    .lobby-page { display:flex; flex-direction:column; gap:32px; }
+    .lobby-page.hidden { display:none; }
+
+    /* ── OTHER PAGES ── */
+    .convert-page { display:none; flex:1; min-height:0; overflow-y:auto; padding:36px 40px; flex-direction:column; gap:32px; }
+    .convert-page.active { display:flex; }
+    .backsound-page { display:none; flex:1; min-height:0; overflow-y:auto; padding:36px 40px; flex-direction:column; gap:32px; }
+    .backsound-page.active { display:flex; }
+    .novelty-page { display:none; flex:1; min-height:0; overflow-y:auto; padding:36px 40px; flex-direction:column; gap:32px; }
+    .novelty-page.active { display:flex; }
+
+    /* ── FIND GAME ── */
+    .find-game-body { padding:32px; }
+    .dur-label { font-family:'Barlow Condensed',sans-serif; font-size:10px; letter-spacing:2px; color:var(--dim); text-transform:uppercase; margin-bottom:14px; }
+    .dur-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:28px; }
+    .dur-btn { padding:16px 8px; background:var(--bg4); border:1px solid var(--border); color:var(--dim); font-family:'Barlow Condensed',sans-serif; font-size:15px; font-weight:600; letter-spacing:2px; cursor:pointer; transition:all .2s; text-transform:uppercase; }
+    .dur-btn.active { background:rgba(240,165,0,.12); border-color:var(--gold); color:var(--gold); }
+    .dur-btn:hover { border-color:rgba(240,165,0,.45); color:var(--text); }
+    .btn-find { width:100%; padding:18px; background:linear-gradient(135deg,#b87800,#f0a500); border:none; color:#000; font-family:'Barlow Condensed',sans-serif; font-size:16px; font-weight:800; letter-spacing:5px; text-transform:uppercase; cursor:pointer; transition:all .2s; clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%); }
+    .btn-find:hover { background:linear-gradient(135deg,#d08800,#ffc030); box-shadow:0 0 28px rgba(240,165,0,.35); }
+    .btn-find:disabled { opacity:.5; cursor:not-allowed; }
+    .btn-cancel { display:none; width:100%; margin-top:12px; padding:13px; background:transparent; border:1px solid rgba(224,80,80,.4); color:var(--red); font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:700; letter-spacing:3px; text-transform:uppercase; cursor:pointer; transition:all .2s; }
+    .btn-cancel:hover { background:rgba(224,80,80,.08); border-color:var(--red); }
+    .match-box { display:none; margin-top:18px; padding:20px; background:rgba(240,165,0,.06); border:1px solid rgba(240,165,0,.35); text-align:center; }
+    .match-txt { font-family:'Barlow Condensed',sans-serif; font-size:11px; letter-spacing:3px; color:var(--gold); animation:blink 1.2s ease-in-out infinite; }
+    .match-cnt { font-family:'Barlow Condensed',sans-serif; font-size:24px; font-weight:700; color:#fff; margin-top:8px; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ── ROOMS ── */
+    .rooms-inline-body { padding:24px 32px 32px; }
+    .rooms-header-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+    .btn-create-room { padding:9px 20px; background:rgba(240,165,0,.1); border:1px solid var(--border-hi); color:var(--gold); font-family:'Barlow Condensed',sans-serif; font-size:12px; font-weight:700; letter-spacing:3px; text-transform:uppercase; cursor:pointer; transition:all .2s; }
+    .btn-create-room:hover { background:rgba(240,165,0,.2); }
+    .rooms-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .rooms-table th { padding:8px 10px; border-bottom:1px solid var(--border); font-family:'Barlow Condensed',sans-serif; font-size:9px; letter-spacing:2px; text-transform:uppercase; color:var(--gold); text-align:left; }
+    .rooms-table td { padding:10px 10px; border-bottom:1px solid rgba(240,165,0,.05); color:var(--text); }
+    .rooms-table tr:last-child td { border-bottom:none; }
+    .btn-join-room { padding:5px 14px; background:rgba(80,192,96,.12); border:1px solid var(--green); color:var(--green); font-family:'Barlow Condensed',sans-serif; font-size:11px; font-weight:700; letter-spacing:1px; cursor:pointer; transition:all .2s; }
+    .btn-join-room:hover { background:rgba(80,192,96,.22); }
+    .btn-join-room:disabled, .btn-leave-room:disabled { opacity:0.4; cursor:not-allowed; }
+    .room-paging { display:flex; align-items:center; justify-content:center; gap:12px; margin-top:18px; font-family:'Barlow Condensed',sans-serif; font-size:11px; color:var(--dim); letter-spacing:1px; }
+    .btn-page { padding:5px 12px; background:rgba(240,165,0,.06); border:1px solid var(--border); color:var(--text); font-family:'Barlow Condensed',sans-serif; font-size:11px; font-weight:700; cursor:pointer; transition:all .2s; }
+    .btn-page:hover { background:rgba(240,165,0,.14); }
+    .btn-page:disabled { opacity:0.4; cursor:not-allowed; }
+
+    /* ── HISTORY ── */
+    .history-list { display:flex; flex-direction:column; gap:10px; }
+    .history-item { display:flex; align-items:center; gap:20px; padding:14px 20px; background:var(--bg3); border:1px solid var(--border); border-left:3px solid var(--dim); }
+    .history-item.win  { border-left-color:var(--green); }
+    .history-item.loss { border-left-color:var(--red); }
+    .hi-res { font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:700; letter-spacing:1px; min-width:40px; }
+    .win  .hi-res { color:var(--green); }
+    .loss .hi-res { color:var(--red); }
+    .hi-id   { font-family:'Barlow Condensed',sans-serif; font-size:12px; color:var(--dim); flex:1; letter-spacing:.5px; }
+    .hi-date { font-family:'Barlow Condensed',sans-serif; font-size:11px; color:var(--dim); }
+
+    /* ── INPUTS ── */
+    .input-field { width:100%; padding:12px 16px; background:var(--bg4); border:1px solid var(--border); color:var(--text); font-family:'Rajdhani',sans-serif; font-size:14px; outline:none; transition:border-color .2s; margin-bottom:14px; }
+    .input-field:focus { border-color:rgba(240,165,0,.5); }
+    .btn-convert { width:100%; padding:14px; background:rgba(240,165,0,.1); border:1px solid var(--border-hi); color:var(--gold); font-family:'Barlow Condensed',sans-serif; font-size:14px; font-weight:700; letter-spacing:4px; text-transform:uppercase; cursor:pointer; transition:all .2s; }
+    .btn-convert:hover { background:rgba(240,165,0,.2); }
+    .convert-status { font-size:13px; color:var(--green); margin-top:10px; }
+    .conv-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .conv-table th { padding:10px 8px; border-bottom:1px solid var(--border); font-family:'Barlow Condensed',sans-serif; font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--gold); text-align:left; }
+    .conv-table td { padding:11px 8px; border-bottom:1px solid rgba(240,165,0,.05); color:var(--text); }
+
+    /* ── BACKSOUND ── */
+    .file-input-wrapper { margin-bottom:14px; }
+    .file-input-label { font-family:'Barlow Condensed',sans-serif; font-size:10px; letter-spacing:2px; color:var(--dim); text-transform:uppercase; display:block; margin-bottom:8px; }
+    .file-input-wrapper input[type="file"] { width:100%; padding:10px; background:var(--bg4); border:1px solid var(--border); color:var(--text); font-family:'Rajdhani',sans-serif; font-size:13px; cursor:pointer; }
+    .btn-backsound { width:100%; padding:12px; background:rgba(240,165,0,.1); border:1px solid var(--border-hi); color:var(--gold); font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:700; letter-spacing:3px; text-transform:uppercase; cursor:pointer; transition:all .2s; margin-bottom:10px; }
+    .btn-backsound:hover { background:rgba(240,165,0,.2); }
+
+    /* ── WEAPON SHOP ── */
+    .weapon-shop-page { display:none; flex:1; min-height:0; overflow-y:auto; padding:36px 40px; flex-direction:column; gap:32px; }
+    .weapon-shop-page.active { display:flex; }
+    .shop-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:20px; }
+    .weapon-card { background:var(--bg4); border:1px solid var(--border); padding:20px; text-align:center; transition:all .3s; position:relative; overflow:hidden; cursor:pointer; }
+    .weapon-card:hover { border-color:var(--gold); background:rgba(240,165,0,0.05); }
+    .weapon-card.turbo { background:linear-gradient(135deg,rgba(255,100,0,0.1),rgba(240,165,0,0.08)); border-color:#ff6400; }
+    .weapon-card.turbo:hover { box-shadow:0 0 16px rgba(255,100,0,0.3); }
+    .weapon-icon { font-size:48px; margin-bottom:12px; }
+    .weapon-name { font-family:'Barlow Condensed',sans-serif; font-size:16px; font-weight:700; letter-spacing:2px; color:var(--text); margin-bottom:8px; text-transform:uppercase; }
+    .weapon-card.turbo .weapon-name { color:#ff6400; }
+    .weapon-stats { font-size:11px; color:var(--dim); margin-bottom:12px; line-height:1.6; }
+    .weapon-price { font-family:'Barlow Condensed',sans-serif; font-size:18px; font-weight:700; color:var(--gold); margin-bottom:12px; }
+    .weapon-card.turbo .weapon-price { color:#ff6400; }
+    .btn-buy { width:100%; padding:12px; background:linear-gradient(135deg,#b87800,#f0a500); border:none; color:#000; font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:800; letter-spacing:2px; text-transform:uppercase; cursor:pointer; transition:all .2s; clip-path:polygon(4px 0%,100% 0%,calc(100% - 4px) 100%,0% 100%); }
+    .btn-buy:hover { background:linear-gradient(135deg,#d99500,#ffb800); }
+    .btn-buy:disabled { opacity:0.5; cursor:not-allowed; }
+    .weapon-card.turbo .btn-buy { background:linear-gradient(135deg,#ff6400,#ff9000); }
+    .duration-badge { position:absolute; top:10px; right:10px; background:rgba(255,100,0,0.9); color:#fff; padding:4px 8px; font-size:10px; font-weight:700; border-radius:2px; font-family:'Barlow Condensed',sans-serif; }
+    .purchased-list { display:flex; flex-direction:column; gap:12px; }
+    .purchased-item { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--bg4); border:1px solid var(--border); }
+    .purchased-name { font-weight:700; color:var(--text); margin-bottom:4px; }
+    .purchased-expire { font-size:11px; color:var(--dim); }
+    .status-active { color:var(--green); font-weight:700; font-size:12px; }
+
+    /* ── CHAT ── */
+    .chat-bar { flex-shrink:0; border-top:1px solid var(--border); background:var(--bg2); }
+    .chat-head { padding:12px 24px; border-bottom:1px solid transparent; display:flex; align-items:center; gap:10px; cursor:pointer; user-select:none; transition:background .2s; }
+    .chat-head:hover { background:rgba(240,165,0,.03); }
+    .chat-head-title { font-family:'Barlow Condensed',sans-serif; font-size:10px; font-weight:700; letter-spacing:3px; color:var(--gold); text-transform:uppercase; flex:1; }
+    .chat-arrow { font-size:9px; color:var(--dim); transition:transform .25s; }
+    .chat-arrow.up { transform:rotate(180deg); }
+    .chat-collapse { overflow:hidden; max-height:0; transition:max-height .3s ease; }
+    .chat-collapse.open { max-height:260px; border-top:1px solid var(--border); }
+    .chat-msgs { height:172px; overflow-y:auto; padding:14px 24px 10px; display:flex; flex-direction:column; gap:3px; }
+    .chat-msg { font-size:13px; line-height:1.45; }
+    .chat-from { color:var(--gold); font-weight:700; margin-right:4px; }
+    .chat-time { color:var(--dim); font-size:10px; margin-right:6px; }
+    .chat-input-row { display:flex; padding:0 24px 14px; gap:0; }
+    .chat-input { flex:1; padding:9px 14px; background:var(--bg4); border:1px solid var(--border); border-right:none; color:var(--text); font-family:'Rajdhani',sans-serif; font-size:13px; outline:none; transition:border-color .2s; }
+
+    /* ── NOVELTY ── */
+    .novelty-list { display:flex; flex-direction:column; gap:16px; }
+    .novelty-card { display:flex; align-items:center; padding:20px; background:var(--bg4); border:1px solid var(--border); border-radius:8px; gap:20px; }
+    .novelty-3d { width:80px; height:80px; background:linear-gradient(135deg,#333,#666); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:24px; color:#fff; }
+    .novelty-info { flex:1; }
+    .novelty-room { font-size:16px; font-weight:700; color:var(--text); margin-bottom:4px; }
+    .novelty-rank { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--gold); font-weight:700; }
+    .novelty-trophy { font-size:18px; }
+    .novelty-date { font-size:12px; color:var(--dim); margin-top:4px; }
+    .novelty-stats { display:flex; gap:20px; font-size:13px; color:var(--text); }
+    .novelty-stat { display:flex; flex-direction:column; align-items:center; }
+    .novelty-stat-value { font-weight:700; color:var(--green); }
+    .novelty-stat-label { font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:1px; }
+
+    /* ── NOVELTY ── */
+    .novelty-list { display:flex; flex-direction:column; gap:16px; }
+    .novelty-card { display:flex; align-items:center; padding:20px; background:var(--bg4); border:1px solid var(--border); border-radius:8px; gap:20px; }
+    .novelty-3d { width:80px; height:80px; background:linear-gradient(135deg,#333,#666); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:24px; color:#fff; }
+    .novelty-info { flex:1; }
+    .novelty-room { font-size:16px; font-weight:700; color:var(--text); margin-bottom:4px; }
+    .novelty-rank { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--gold); font-weight:700; }
+    .novelty-trophy { font-size:18px; }
+    .novelty-date { font-size:12px; color:var(--dim); margin-top:4px; }
+    .novelty-stats { display:flex; gap:20px; font-size:13px; color:var(--text); }
+    .novelty-stat { display:flex; flex-direction:column; align-items:center; }
+    .novelty-stat-value { font-weight:700; color:var(--green); }
+    .novelty-stat-label { font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:1px; }
+    .chat-input:focus { border-color:rgba(240,165,0,.45); }
+    .btn-send { padding:9px 20px; background:rgba(240,165,0,.1); border:1px solid var(--border-hi); color:var(--gold); font-family:'Barlow Condensed',sans-serif; font-size:12px; font-weight:700; letter-spacing:2px; text-transform:uppercase; cursor:pointer; transition:all .2s; }
+    .btn-send:hover { background:rgba(240,165,0,.2); }
+
+    .empty { padding:28px 0; text-align:center; color:var(--dim); font-size:13px; letter-spacing:1px; }
+
+    /* ── MODAL ── */
+    .modal-overlay { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.75); z-index:200; align-items:center; justify-content:center; }
+    .modal-overlay.show { display:flex; }
+    .modal-box { background:var(--bg3); border:1px solid var(--border-hi); width:420px; max-width:90vw; position:relative; }
+    .modal-head { padding:16px 22px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+    .modal-title { font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:700; letter-spacing:3px; color:var(--gold); text-transform:uppercase; flex:1; }
+    .modal-close { background:none; border:none; color:var(--dim); font-size:16px; cursor:pointer; transition:color .2s; padding:0 4px; }
+    .modal-close:hover { color:var(--red); }
+    .modal-body { padding:28px; }
+    .modal-label { font-family:'Barlow Condensed',sans-serif; font-size:9px; letter-spacing:2px; color:var(--dim); text-transform:uppercase; display:block; margin-bottom:8px; }
+    .modal-input { width:100%; padding:11px 14px; background:var(--bg4); border:1px solid var(--border); color:var(--text); font-family:'Rajdhani',sans-serif; font-size:14px; outline:none; transition:border-color .2s; margin-bottom:18px; }
+    .modal-input:focus { border-color:rgba(240,165,0,.5); }
+    .dur-grid-sm { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:18px; }
+    .dur-btn-sm { padding:10px 6px; background:var(--bg4); border:1px solid var(--border); color:var(--dim); font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:600; letter-spacing:1.5px; cursor:pointer; transition:all .2s; text-transform:uppercase; }
+    .dur-btn-sm.active { background:rgba(240,165,0,.12); border-color:var(--gold); color:var(--gold); }
+    .dur-btn-sm:hover { border-color:rgba(240,165,0,.45); color:var(--text); }
+    .min-player-row { display:flex; align-items:center; gap:14px; margin-bottom:20px; }
+    .min-player-num { font-family:'Barlow Condensed',sans-serif; font-size:26px; font-weight:700; color:var(--gold); min-width:32px; text-align:center; }
+    .btn-num-adj { width:32px; height:32px; background:var(--bg4); border:1px solid var(--border); color:var(--text); font-size:18px; font-weight:700; cursor:pointer; transition:all .2s; display:flex; align-items:center; justify-content:center; }
+    .btn-num-adj:hover { border-color:var(--gold); color:var(--gold); }
+    .btn-create-confirm { width:100%; padding:15px; background:linear-gradient(135deg,#b87800,#f0a500); border:none; color:#000; font-family:'Barlow Condensed',sans-serif; font-size:14px; font-weight:800; letter-spacing:4px; text-transform:uppercase; cursor:pointer; transition:all .2s; clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%); }
+    .btn-create-confirm:hover { background:linear-gradient(135deg,#d08800,#ffc030); }
+    .btn-create-confirm:disabled { opacity:.5; cursor:not-allowed; }
+    .modal-err { font-size:12px; color:var(--red); margin-top:10px; min-height:18px; }
+
+    /* ══════════════════════════════════════
+       ROOM DETAIL — STAGE PLAYER DISPLAY
+    ══════════════════════════════════════ */
+    .room-detail-overlay { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:var(--bg); z-index:150; flex-direction:column; }
+    .room-detail-overlay.show { display:flex; }
+    .room-detail-nav { flex-shrink:0; height:52px; background:rgba(9,9,11,0.98); border-bottom:1px solid var(--border-hi); display:flex; align-items:center; padding:0 28px; gap:12px; }
+    .btn-leave-room { padding:7px 18px; background:rgba(224,80,80,.12); border:1px solid rgba(224,80,80,.4); color:var(--red); font-family:'Barlow Condensed',sans-serif; font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; cursor:pointer; transition:all .2s; }
+    .btn-leave-room:hover { background:rgba(224,80,80,.22); border-color:var(--red); }
+    .btn-invite-room { padding:7px 18px; background:rgba(240,165,0,.08); border:1px solid rgba(240,165,0,.3); color:var(--gold); font-family:'Barlow Condensed',sans-serif; font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; cursor:pointer; transition:all .2s; }
+    .btn-invite-room:hover { background:rgba(240,165,0,.18); border-color:var(--gold); }
+    .btn-dismiss-room { padding:7px 18px; background:rgba(240,165,0,.08); border:1px solid rgba(240,165,0,.3); color:var(--gold); font-family:'Barlow Condensed',sans-serif; font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; cursor:pointer; transition:all .2s; margin-left:auto; }
+    .btn-dismiss-room:hover { background:rgba(240,165,0,.15); border-color:var(--gold); }
+    .room-detail-title { font-family:'Barlow Condensed',sans-serif; font-size:16px; font-weight:800; letter-spacing:4px; color:var(--gold); text-transform:uppercase; flex:1; }
+    .room-id-badge { font-family:'Barlow Condensed',sans-serif; font-size:10px; letter-spacing:2px; color:var(--dim); }
+    .room-player-badge { font-family:'Barlow Condensed',sans-serif; font-size:11px; font-weight:700; letter-spacing:1px; color:var(--gold); background:rgba(240,165,0,.08); border:1px solid var(--border); padding:4px 12px; }
+    .room-detail-body { flex:1; min-height:0; display:flex; flex-direction:column; }
+
+    /* ── STAGE: players area ── */
+    .room-players-col {
+      border-bottom:1px solid var(--border);
+      background: radial-gradient(ellipse at 50% 100%, #1a1200 0%, #0a0c0f 55%, #060709 100%);
+      display:flex; flex-direction:column;
+      overflow:hidden;
+      min-height:340px;
+      position:relative;
+    }
+    /* Top vignette */
+    .room-players-col::before {
+      content:'';
+      position:absolute; top:0; left:0; right:0; height:60px;
+      background:linear-gradient(to bottom, rgba(9,9,11,0.9), transparent);
+      pointer-events:none; z-index:2;
+    }
+    /* Floor line */
+    .room-players-col::after {
+      content:'';
+      position:absolute; bottom:148px; left:5%; right:5%; height:1px;
+      background:linear-gradient(90deg, transparent, rgba(240,165,0,0.25), transparent);
+      pointer-events:none; z-index:2;
+    }
+    .room-players-head {
+      width:100%; padding:14px 20px 10px;
+      border-bottom:1px solid rgba(240,165,0,0.08);
+      display:flex; align-items:center; justify-content:center;
+      gap:10px; flex-shrink:0; position:relative; z-index:3;
+      background:transparent;
+    }
+    .room-players-list {
+      width:100%; flex:1;
+      overflow-x:auto; overflow-y:hidden;
+      padding:12px 32px 0;
+      display:flex;
+      flex-direction:row;
+      flex-wrap:nowrap;
+      justify-content:center;
+      align-items:flex-end;
+      gap:0;
+      position:relative; z-index:3;
+    }
+
+    /* ── Single player stage slot ── */
+    .room-player-item {
+      display:flex; flex-direction:column; align-items:center;
+      gap:0; flex-shrink:0;
+      position:relative;
+      width:180px;
+    }
+    /* Spotlight beam from above */
+    .room-player-item::before {
+      content:'';
+      position:absolute;
+      top:-30px; left:50%;
+      transform:translateX(-50%);
+      width:90px; height:200px;
+      background:linear-gradient(180deg,
+        rgba(240,165,0,0.06) 0%,
+        rgba(240,165,0,0.04) 40%,
+        transparent 100%
+      );
+      clip-path:polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%);
+      pointer-events:none;
+    }
+    /* Creator gets golden spotlight */
+    .room-player-item.is-creator::before {
+      background:linear-gradient(180deg,
+        rgba(240,165,0,0.14) 0%,
+        rgba(240,165,0,0.07) 40%,
+        transparent 100%
+      );
+      width:120px;
+    }
+
+    .room-player-canvas {
+      width:160px;
+      height:230px;
+      flex-shrink:0;
+      cursor:grab;
+      display:block;
+      image-rendering:auto;
+    }
+    .room-player-canvas:active { cursor:grabbing; }
+
+    /* Name badge floats below canvas */
+    .room-player-info {
+      text-align:center;
+      position:relative;
+      z-index:1;
+      padding:6px 0 14px;
+    }
+    .room-player-name {
+      font-family:'Barlow Condensed',sans-serif;
+      font-size:15px; font-weight:800;
+      letter-spacing:1.5px;
+      color:var(--text);
+      line-height:1.1;
+      text-shadow:0 0 10px rgba(0,0,0,0.8);
+    }
+    .room-player-name.creator {
+      color:var(--gold);
+      text-shadow:0 0 12px rgba(240,165,0,0.6);
+    }
+    .room-player-name.member { color:#c090ff; }
+    .room-player-role {
+      font-family:'Barlow Condensed',sans-serif;
+      font-size:9px; letter-spacing:3px;
+      color:var(--dim); text-transform:uppercase;
+      margin-top:3px;
+    }
+    .room-player-role.host {
+      color:var(--gold);
+      text-shadow:0 0 8px rgba(240,165,0,0.4);
+    }
+
+    /* Drag hint under each character */
+    .room-player-drag-hint {
+      font-family:'Barlow Condensed',sans-serif;
+      font-size:8px; letter-spacing:2px;
+      color:rgba(240,165,0,0.3);
+      text-transform:uppercase;
+      margin-top:-2px;
+    }
+
+    /* ── CHAT ── */
+    .room-chat-col { display:flex; flex-direction:column; background:var(--bg); min-height:180px; max-height:220px; }
+    .room-chat-head { flex-shrink:0; padding:10px 18px; border-bottom:1px solid var(--border); background:var(--bg2); display:flex; align-items:center; gap:10px; }
+    .room-chat-msgs { flex:1; overflow-y:auto; padding:10px 18px; display:flex; flex-direction:column; gap:6px; font-size:12px; justify-content:flex-end; }
+    .room-chat-input-row { flex-shrink:0; display:flex; padding:8px 14px; gap:0; border-top:1px solid var(--border); background:var(--bg2); }
+    .room-chat-input-row .chat-input { height:36px; font-size:13px; }
+    .room-chat-input-row .btn-send { height:36px; padding:0 18px; font-size:12px; }
+    .room-status-bar { flex-shrink:0; padding:12px 28px; border-bottom:1px solid var(--border); background:rgba(240,165,0,.04); display:flex; align-items:center; gap:18px; }
+    .room-status-txt { font-family:'Barlow Condensed',sans-serif; font-size:11px; letter-spacing:2px; color:var(--gold); animation:blink 1.4s ease-in-out infinite; flex:1; }
+    .room-min-info { font-family:'Barlow Condensed',sans-serif; font-size:11px; color:var(--dim); letter-spacing:1px; }
+    .room-full-badge { font-family:'Barlow Condensed',sans-serif; font-size:11px; font-weight:700; letter-spacing:2px; color:var(--green); animation:blink 0.8s ease-in-out infinite; }
+
+    /* ── LOADING ── */
+    .loading-screen { position:fixed; top:0; left:0; width:100%; height:100%; background:linear-gradient(135deg,#0a0c10 0%,#0f1319 50%,#0a0c10 100%); display:flex; justify-content:center; align-items:center; z-index:9999; overflow:hidden; }
+    .loading-screen::before { content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:repeating-linear-gradient(0deg,rgba(0,0,0,0.15) 0px,rgba(0,0,0,0.15) 1px,transparent 1px,transparent 2px); pointer-events:none; animation:scanlines 0.1s linear infinite; z-index:1; }
+    @keyframes scanlines { 0%{transform:translateY(0)} 100%{transform:translateY(2px)} }
+    .loading-content { text-align:center; position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:40px; }
+    .loading-image { width:200px; height:auto; filter:drop-shadow(0 0 20px rgba(240,165,0,0.4)); animation:logoPulse 2s ease-in-out infinite; }
+    @keyframes logoPulse { 0%,100%{filter:drop-shadow(0 0 20px rgba(240,165,0,0.4));transform:scale(1)} 50%{filter:drop-shadow(0 0 40px rgba(240,165,0,0.8));transform:scale(1.02)} }
+    .loading-bar-container { width:300px; height:8px; background:rgba(240,165,0,0.1); border:1px solid rgba(240,165,0,0.3); border-radius:10px; overflow:hidden; }
+    .loading-bar-fill { height:100%; background:linear-gradient(90deg,#ff6400,#f0a500,#ffd060); border-radius:10px; box-shadow:0 0 10px rgba(240,165,0,0.6); width:0%; transition:width 0.1s linear; }
+    .loading-text-container { display:flex; flex-direction:column; align-items:center; gap:15px; }
+    .loading-status { font-family:'Barlow Condensed',sans-serif; font-size:14px; letter-spacing:2px; color:var(--gold); text-transform:uppercase; min-height:20px; }
+    .loading-percentage { font-family:'Barlow Condensed',sans-serif; font-size:24px; font-weight:700; color:var(--gold); letter-spacing:3px; text-shadow:0 0 10px rgba(240,165,0,0.6); min-width:80px; }
+    .loading-tips { font-family:'Rajdhani',sans-serif; font-size:12px; color:var(--dim); letter-spacing:1px; max-width:350px; line-height:1.6; min-height:40px; }
+    .loading-particles { position:absolute; width:100%; height:100%; top:0; left:0; pointer-events:none; overflow:hidden; }
+    .particle { position:absolute; width:2px; height:2px; background:var(--gold); border-radius:50%; opacity:0; }
+    .particle.active { animation:particleFloat 2s ease-out forwards; }
+    @keyframes particleFloat { 0%{opacity:1;transform:translateY(0) translateX(0) scale(1)} 100%{opacity:0;transform:translateY(-80px) translateX(var(--tx)) scale(0)} }
+    .corner-bracket { position:absolute; width:20px; height:20px; border:2px solid var(--gold); z-index:2; }
+    .corner-tl { top:40px; left:40px; border-right:none; border-bottom:none; }
+    .corner-tr { top:40px; right:40px; border-left:none; border-bottom:none; }
+    .corner-bl { bottom:40px; left:40px; border-right:none; border-top:none; }
+    .corner-br { bottom:40px; right:40px; border-left:none; border-top:none; }
+
+    /* ── INVITE PLAYER LIST ── */
+    .invite-player-item { display:flex; align-items:center; gap:10px; padding:9px 14px; border-bottom:1px solid rgba(240,165,0,.05); cursor:pointer; transition:background .15s; font-size:13px; }
+    .invite-player-item:hover { background:rgba(240,165,0,.06); }
+    .invite-player-item.selected { background:rgba(240,165,0,.1); }
+    .invite-player-item:last-child { border-bottom:none; }
+    .invite-player-avatar { width:26px; height:26px; background:linear-gradient(135deg,var(--gold),var(--gold-dim)); border-radius:2px; display:flex; align-items:center; justify-content:center; font-family:'Barlow Condensed',sans-serif; font-size:12px; font-weight:800; color:#000; flex-shrink:0; }
+    .invite-player-name { flex:1; font-weight:600; }
+    .invite-player-id { font-family:'Barlow Condensed',sans-serif; font-size:10px; color:var(--dim); }
+    .invite-in-room-badge { font-family:'Barlow Condensed',sans-serif; font-size:9px; letter-spacing:1px; color:var(--red); padding:2px 6px; border:1px solid rgba(224,80,80,.3); }
+
+    /* ── INVITE NOTIFICATION POPUP ── */
+    .invite-notif { background:var(--bg3); border:1px solid var(--border-hi); pointer-events:all; position:relative; overflow:hidden; animation:slideInRight .3s ease; }
+    @keyframes slideInRight { from{transform:translateX(120%);opacity:0} to{transform:translateX(0);opacity:1} }
+    .invite-notif-head { padding:12px 16px 8px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; }
+    .invite-notif-icon { font-size:14px; width:28px; height:28px; background:rgba(240,165,0,.12); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .invite-notif-title { font-family:'Barlow Condensed',sans-serif; font-size:11px; font-weight:700; letter-spacing:2px; color:var(--gold); text-transform:uppercase; flex:1; }
+    .invite-notif-close { background:none; border:none; color:var(--dim); font-size:14px; cursor:pointer; padding:0; transition:color .2s; }
+    .invite-notif-close:hover { color:var(--red); }
+    .invite-notif-body { padding:12px 16px; }
+    .invite-notif-from { font-size:14px; font-weight:600; margin-bottom:4px; }
+    .invite-notif-room { font-family:'Barlow Condensed',sans-serif; font-size:11px; color:var(--dim); letter-spacing:1px; margin-bottom:10px; }
+    .invite-notif-cost { font-family:'Barlow Condensed',sans-serif; font-size:11px; color:var(--gold); letter-spacing:1px; margin-bottom:12px; padding:6px 10px; background:rgba(240,165,0,.06); border:1px solid rgba(240,165,0,.2); }
+    .invite-notif-btns { display:flex; gap:8px; }
+    .btn-accept-invite { flex:1; padding:9px; background:rgba(80,192,96,.12); border:1px solid var(--green); color:var(--green); font-family:'Barlow Condensed',sans-serif; font-size:12px; font-weight:700; letter-spacing:2px; text-transform:uppercase; cursor:pointer; transition:all .2s; }
+    .btn-accept-invite:hover { background:rgba(80,192,96,.22); }
+    .btn-reject-invite { flex:1; padding:9px; background:rgba(224,80,80,.08); border:1px solid rgba(224,80,80,.4); color:var(--red); font-family:'Barlow Condensed',sans-serif; font-size:12px; font-weight:700; letter-spacing:2px; text-transform:uppercase; cursor:pointer; transition:all .2s; }
+    .btn-reject-invite:hover { background:rgba(224,80,80,.15); border-color:var(--red); }
+    .invite-notif-timer { height:3px; background:var(--gold); position:absolute; bottom:0; left:0; right:0; transform-origin:left; animation:timerShrink 30s linear forwards; }
+    @keyframes timerShrink { from{transform:scaleX(1)} to{transform:scaleX(0)} }
+
+    /* ── MINI TOAST ── */
+    .mini-toast { position:fixed; bottom:80px; left:50%; transform:translateX(-50%); background:var(--bg3); border:1px solid var(--border-hi); padding:10px 22px; font-family:'Barlow Condensed',sans-serif; font-size:12px; letter-spacing:2px; z-index:9999; animation:toastIn .25s ease,toastOut .4s ease 2.5s forwards; pointer-events:none; white-space:nowrap; }
+    .mini-toast.ok  { color:var(--green); border-color:rgba(80,192,96,.4); }
+    .mini-toast.err { color:var(--red);   border-color:rgba(224,80,80,.4); }
+    @keyframes toastIn  { from{opacity:0;transform:translateX(-50%) translateY(10px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+    @keyframes toastOut { from{opacity:1} to{opacity:0} }
+
+    /* ── MOBILE ── */
+    .chat-btn-float { display:none; position:fixed; bottom:20px; right:20px; width:56px; height:56px; background:var(--gold); border:none; border-radius:50%; color:#000; font-size:24px; cursor:pointer; z-index:60; box-shadow:0 4px 12px rgba(240,165,0,0.4); transition:all .2s; }
+    .chat-btn-float:hover { transform:scale(1.1); }
+    .chat-backdrop { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:65; }
+    .chat-backdrop.show { display:block; }
+
+    @media (max-width:1024px) and (orientation:landscape) {
+      .navbar { height:40px; padding:0 16px; }
+      .nav-logo { font-size:14px; margin-right:24px; letter-spacing:3px; }
+      .nav-tab { padding:0 12px; font-size:10px; letter-spacing:1.5px; }
+      .page { grid-template-columns:280px 1fr; }
+      .char-wrap { flex:0 0 50%; }
+      .right-content { padding:20px 24px; gap:16px; }
+      .card-body { padding:14px; }
+      .stat-val { font-size:18px; }
+      .find-game-body { padding:16px; }
+      .btn-find { padding:12px; font-size:13px; }
+      .chat-bar { display:flex; position:fixed; bottom:0; right:0; width:100%; max-width:380px; height:100vh; background:var(--bg2); border-left:1px solid var(--border); border-top:none; transform:translateX(100%); transition:transform .3s ease; z-index:70; flex-direction:column; }
+      .chat-bar.slide-in { transform:translateX(0); }
+      .chat-collapse { max-height:none; flex:1; display:flex; flex-direction:column; }
+      .chat-collapse.open { max-height:none; }
+      .chat-msgs { height:auto; flex:1; overflow-y:auto; }
+      .chat-btn-float { display:block; }
+      .room-player-item { width:140px; }
+      .room-player-canvas { width:130px; height:185px; }
+    }
+    @media (max-width:768px) and (orientation:landscape) {
+      .page { grid-template-columns:1fr; }
+      .left-col { display:none; }
+      .room-player-item { width:120px; }
+      .room-player-canvas { width:110px; height:160px; }
+    }
+    ::-webkit-scrollbar { width:3px; }
+    ::-webkit-scrollbar-track { background:transparent; }
+    ::-webkit-scrollbar-thumb { background:var(--gold-dim); border-radius:2px; }
+  </style>
+</head>
+<body>
+
+<!-- LOADING SCREEN -->
+<div class="loading-screen" id="loadingScreen">
+  <div class="loading-particles" id="particlesContainer"></div>
+  <div class="corner-bracket corner-tl"></div>
+  <div class="corner-bracket corner-tr"></div>
+  <div class="corner-bracket corner-bl"></div>
+  <div class="corner-bracket corner-br"></div>
+  <div class="loading-content">
+    <img src="fps.webp" alt="FPS Logo" class="loading-image" id="loadingLogo">
+    <div class="loading-bar-container"><div class="loading-bar-fill" id="loadingBar"></div></div>
+    <div class="loading-text-container">
+      <div class="loading-status" id="loadingStatus">MENYIAPKAN ARENA...</div>
+      <div class="loading-percentage" id="loadingPercentage">0%</div>
+      <div class="loading-tips" id="loadingTips">Menghubungkan ke server...</div>
+    </div>
+  </div>
+</div>
+
+<!-- CREATE ROOM MODAL -->
+<div class="modal-overlay" id="createRoomModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="card-bar"></div>
+      <div class="modal-title">➕ Buat Ruangan</div>
+      <button class="modal-close" onclick="closeCreateRoomModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <label class="modal-label">Nama Ruangan</label>
+      <input type="text" class="modal-input" id="modalRoomName" placeholder="Masukkan nama ruangan..." maxlength="32" />
+      <label class="modal-label">Durasi</label>
+      <div class="dur-grid-sm" id="modalDurGrid">
+        <button class="dur-btn-sm active" data-dur="5">5 mnt</button>
+        <button class="dur-btn-sm" data-dur="10">10 mnt</button>
+        <button class="dur-btn-sm" data-dur="20">20 mnt</button>
+      </div>
+      <label class="modal-label">Jumlah Minimum Pemain</label>
+      <div class="min-player-row">
+        <button class="btn-num-adj" id="minPlayerMinus">-</button>
+        <div class="min-player-num" id="minPlayerNum">2</div>
+        <button class="btn-num-adj" id="minPlayerPlus">+</button>
+      </div>
+      <label class="modal-label">Biaya Masuk Ruangan</label>
+      <input type="number" class="modal-input" id="modalEntryFee" placeholder="Minimal 1000" min="1000" value="1000" />
+      <div class="card-body">
+          <div class="stats-grid">
+            <div class="stat-item"><div class="stat-lbl">Total Pertandingan</div><div class="stat-val" id="modalTotalGames">0</div></div>
+            <div class="stat-item"><div class="stat-lbl">Kemenangan</div><div class="stat-val" id="modalTotalWins">0</div></div>
+            <div class="stat-item"><div class="stat-lbl">Rasio Menang</div><div class="stat-val" id="modalWinRate">0%</div></div>
+            <div class="stat-item"><div class="stat-lbl">Poin</div><div class="stat-val" id="modalPlayerPoints">0</div></div>
+          </div>
+        </div>
+      <button class="btn-create-confirm" id="confirmCreateRoomBtn">✔ &nbsp; Buat Ruangan</button>
+      <div class="modal-err" id="createRoomErr"></div>
+    </div>
+  </div>
+</div>
+
+<!-- INVITE MODAL -->
+<div class="modal-overlay" id="inviteModal">
+  <div class="modal-box" style="width:480px;max-width:95vw;">
+    <div class="modal-head">
+        <div class="card-bar"></div>
+        <div class="modal-title">✉ Undang Pemain</div>
+        <button class="modal-close" onclick="closeInviteModal()">✕</button>
+      </div>
+    <div class="modal-body">
+      <div id="inviteRoomInfo" style="background:rgba(240,165,0,.06);border:1px solid var(--border);padding:12px 16px;margin-bottom:14px;font-family:'Barlow Condensed',sans-serif;font-size:12px;color:var(--dim);letter-spacing:1px;"></div>
+      <div id="inviteCostInfo" style="background:rgba(240,165,0,.08);border:1px solid rgba(240,165,0,.3);padding:10px 16px;margin-bottom:16px;font-family:'Barlow Condensed',sans-serif;font-size:11px;color:var(--gold);letter-spacing:1px;line-height:1.6;"></div>
+      <label class="modal-label">Cari Pemain Online</label>
+      <input type="text" class="modal-input" id="inviteSearchInput" placeholder="Ketik nama pemain..." autocomplete="off" style="margin-bottom:8px;" />
+      <div id="invitePlayerList" style="max-height:200px;overflow-y:auto;border:1px solid var(--border);background:var(--bg4);margin-bottom:14px;">
+        <div style="padding:16px;text-align:center;font-size:13px;color:var(--dim);">Ketik nama untuk mencari...</div>
+      </div>
+      <div id="inviteSelectedWrap" style="display:none;margin-bottom:14px;">
+        <label class="modal-label">Player Dipilih</label>
+        <div id="inviteSelectedPlayer" style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(240,165,0,.06);border:1px solid var(--border-hi);"></div>
+      </div>
+      <button class="btn-create-confirm" id="confirmInviteBtn" disabled>✉ &nbsp; Kirim Undangan</button>
+      <div class="modal-err" id="inviteErr"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ROOM DETAIL OVERLAY -->
+<div class="room-detail-overlay" id="roomDetailOverlay">
+  <div class="room-detail-nav">
+    <button class="btn-leave-room" id="leaveRoomBtn">← Tinggalkan Ruangan</button>
+    <div class="room-detail-title" id="rdTitle">Nama Ruangan</div>
+    <div class="room-id-badge" id="rdId">#ROOM-ID</div>
+    <div class="room-player-badge" id="rdPlayerBadge">0</div>
+    <button class="btn-invite-room" id="inviteToRoomBtn">✉ &nbsp; Undang Pemain</button>
+    <button class="btn-start-room" id="rdStartRoomBtn" style="display:none;background:linear-gradient(135deg,#50c060,#30a040);border:1px solid #50c060;color:#fff;padding:8px 20px;font-weight:700;letter-spacing:2px;">▶ MULAI GAME</button>
+    <button class="btn-dismiss-room" id="dismissRoomBtn" title="Jelajahi halaman lain sementara tetap di ruangan">✕ Tutup</button>
+  </div>
+  <div class="room-status-bar" id="rdStatusBar">
+    <span class="room-status-txt" id="rdStatusTxt">⏳ Menunggu pemain...</span>
+    <span class="room-min-info" id="rdMinInfo">Min: 2 pemain</span>
+    <span class="room-min-info" id="rdEntryFeeInfo">Biaya masuk: 1000 pts</span>
+    <span class="room-full-badge" id="rdFullBadge" style="display:none;">✓ PENUH — MEMULAI!</span>
+  </div>
+  <div class="room-detail-body">
+    <div class="room-players-col">
+      <div class="room-players-head"><div class="card-bar"></div><div class="card-title">Pemain di Ruangan</div></div>
+      <div class="room-players-list" id="rdPlayersList"></div>
+    </div>
+    <div class="room-chat-col">
+      <div class="room-chat-head"><div class="card-bar"></div><div class="card-title">Obrolan Ruangan</div></div>
+      <div class="room-chat-msgs" id="rdChatMsgs"></div>
+      <div class="room-chat-input-row">
+        <input class="chat-input" id="rdChatInput" type="text" placeholder="Ketik pesan untuk ruangan..." />
+        <button class="btn-send" id="rdSendBtn">Kirim</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- INVITE NOTIFICATION CONTAINER -->
+<div id="inviteNotifContainer" style="position:fixed;top:70px;right:20px;z-index:9000;display:flex;flex-direction:column;gap:10px;pointer-events:none;width:320px;"></div>
+
+<!-- NAVBAR -->
+<nav class="navbar">
+    <div class="nav-logo"><span class="ic">⚔ </span><span class="tx">ARENA</span></div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" id="tabLobby"      onclick="switchTab('lobby')">Lobby</button>
+    <button class="nav-tab"        id="tabShop"       onclick="switchTab('shop')">Toko Senjata</button>
+    <button class="nav-tab"        id="tabNovelty"    onclick="switchTab('novelty')">Novelty</button>
+    <button class="nav-tab"        id="tabConvert"    onclick="switchTab('convert')">Konversi Poin</button>
+    <button class="nav-tab"        id="tabBacksound"  onclick="switchTab('backsound')">Sunting Backsound</button>
+  </div>
+  <div class="nav-right">
+    <div class="nav-user">
+      <div class="nav-avatar" id="navAvatarLetter">?</div>
+      <span id="navUsername">Memuat...</span>
+    </div>
+    <div class="nav-pts">PTS &nbsp;<span id="navPoints">0</span></div>
+    <button class="btn-start-room" id="navStartRoomBtn" style="display:none;margin-left:12px;background:linear-gradient(135deg,#50c060,#30a040);border:1px solid #50c060;color:#fff;padding:8px 14px;font-weight:700;letter-spacing:1px;">▶ START</button>
+    <button class="btn-logout" id="logoutBtn">Keluar</button>
+  </div>
+</nav>
+
+<!-- PAGE -->
+<div class="page">
+  <!-- LEFT -->
+  <div class="left-col">
+    <div class="char-wrap">
+      <div class="char-grid"></div>
+      <div class="char-glow"></div>
+      <div class="char-tag">◈ &nbsp; A G E N T</div>
+      <canvas id="three-canvas"></canvas>
+      <div class="char-hint">⟳ &nbsp; seret untuk memutar</div>
+    </div>
+    <div class="left-cards">
+      <div class="card">
+        <div class="card-head"><div class="card-bar"></div><div class="card-title">Statistik Pemain</div></div>
+        <div class="card-body">
+          <div class="stats-grid">
+            <div class="stat-item"><div class="stat-lbl">Total Permainan</div><div class="stat-val" id="totalGames">0</div></div>
+            <div class="stat-item"><div class="stat-lbl">Menang / Kalah</div><div class="stat-val" id="totalWins">0</div></div>
+            <div class="stat-item"><div class="stat-lbl">Rasio Menang</div><div class="stat-val" id="winRate">0%</div></div>
+            <div class="stat-item"><div class="stat-lbl">Poin</div><div class="stat-val" id="playerPoints">0</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+          <div class="card-head"><div class="card-bar"></div><div class="card-title">Pemain Online</div></div>
+        <div class="card-body" style="padding:10px 20px 18px;">
+          <div class="online-list" id="onlineUsersList"><div class="empty">Tidak ada pemain online.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right-col">
+
+    <!-- LOBBY PAGE -->
+    <div class="right-content lobby-page" id="lobbyPage">
+      <div class="card">
+        <div class="card-head"><div class="card-bar"></div><div class="card-title">Cari Lawan</div></div>
+        <div class="find-game-body">
+          <div class="dur-label">Pilih Durasi</div>
+          <div class="dur-grid">
+            <button class="dur-btn active" data-duration="5">5 mnt</button>
+            <button class="dur-btn" data-duration="10">10 mnt</button>
+            <button class="dur-btn" data-duration="20">20 mnt</button>
+          </div>
+            <button class="btn-find" id="startGameBtn">▶ &nbsp; Cari Lawan</button>
+          <button class="btn-cancel" id="cancelSeekBtn">✕ &nbsp; Batalkan Pencarian</button>
+          <div class="match-box" id="matchStatus">
+            <div class="match-txt" id="statusText">Mencari...</div>
+            <div class="match-cnt" id="countdown"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-bar"></div><div class="card-title">Ruangan</div></div>
+        <div class="rooms-inline-body">
+          <div class="rooms-header-row">
+            <span style="font-family:'Barlow Condensed';font-size:11px;letter-spacing:1px;color:var(--dim);">GABUNG ATAU BUAT RUANGAN</span>
+            <button class="btn-create-room" id="openCreateRoomBtn">➕ &nbsp; Buat Ruangan</button>
+          </div>
+          <table class="rooms-table">
+            <thead>
+              <tr><th>Nama Ruangan</th><th>Tuan Rumah</th><th>Pemain</th><th>Min</th><th>Bayar</th><th>Durasi</th><th>Status</th><th>Aksi</th></tr>
+            </thead>
+            <tbody id="inlineRoomTableBody">
+              <tr><td colspan="8" class="empty" style="padding:18px 0;">Memuat ruangan...</td></tr>
+            </tbody>
+          </table>
+          <div class="room-paging">
+            <button class="btn-page" id="roomPrevBtn" disabled>« Sebelum</button>
+            <span id="roomPageInfo">Halaman 1 dari 1</span>
+            <button class="btn-page" id="roomNextBtn" disabled>Berikut »</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-bar"></div><div class="card-title">Pertandingan Terbaru</div></div>
+          <div class="card-body" style="padding:20px;">
+          <div class="history-list" id="gameHistory"><div class="empty">Belum ada pertandingan.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WEAPON SHOP -->
+    <div class="weapon-shop-page" id="shopPage">
+      <div class="card"><div class="card-head"><div class="card-bar"></div><div class="card-title">⚔ Toko Senjata</div></div><div class="card-body" style="padding:32px;"><div class="shop-grid" id="weaponShopGrid"></div></div></div>
+      <div class="card"><div class="card-head"><div class="card-bar"></div><div class="card-title">Senjata yang Dibeli</div></div><div class="card-body" style="padding:20px;"><div class="purchased-list" id="purchasedList"><div class="empty">Belum ada senjata yang dibeli.</div></div></div></div>
+    </div>
+
+    <!-- CONVERT PAGE -->
+    <div class="convert-page" id="convertPage">
+      <div class="card"><div class="card-head"><div class="card-bar"></div><div class="card-title">Konversi Poin</div></div><div class="card-body" style="padding:32px;"><div style="font-family:'Barlow Condensed';font-size:10px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin-bottom:14px;">Poin untuk Dikonversi</div><input type="number" class="input-field" id="convertAmount" placeholder="Masukkan jumlah..." /><button class="btn-convert" id="submitConvertBtn">Minta Konversi</button><div class="convert-status" id="convertStatus"></div></div></div>
+      <div class="card"><div class="card-head"><div class="card-bar"></div><div class="card-title">Riwayat Konversi</div></div><div class="card-body" style="padding:10px 20px 24px;"><table class="conv-table"><thead><tr><th>ID</th><th>Jumlah</th><th>Status</th><th>Tanggal</th></tr></thead><tbody id="convertTableBody"><tr><td colspan="4" style="color:var(--dim);padding:16px 0;">Belum ada permintaan.</td></tr></tbody></table></div></div>
+    </div>
+
+    <!-- BACKSOUND PAGE -->
+    <div class="backsound-page" id="backsoundPage">
+      <div class="card"><div class="card-head"><div class="card-bar"></div><div class="card-title">Sunting Backsound</div></div><div class="card-body" style="padding:32px;"><div class="file-input-wrapper"><label class="file-input-label">Unggah Backsound (MP3)</label><input type="file" id="backsoundFile" accept="audio/mp3" /></div><button class="btn-convert" id="uploadBacksoundBtn">Unggah Backsound</button><div class="backsound-status" id="backsoundStatus"></div></div></div>
+      <div class="card"><div class="card-head"><div class="card-bar"></div><div class="card-title">Pemutar Backsound</div></div><div class="card-body" style="padding:32px;"><button class="btn-backsound" id="playBacksoundBtn">▶ &nbsp; Putar Backsound</button><button class="btn-backsound" id="stopBacksoundBtn">⏹ &nbsp; Hentikan Backsound</button></div></div>
+    </div>
+
+    <!-- NOVELTY PAGE -->
+    <div class="novelty-page" id="noveltyPage">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-bar"></div>
+          <div class="card-title">🏆 Novelty - Riwayat Turnamen</div>
+        </div>
+        <div class="card-body" style="padding:20px;">
+          <div class="novelty-list" id="noveltyList">
+            <div class="empty">Belum ada turnamen yang diikuti.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHAT -->
+    <div class="chat-backdrop" id="chatBackdrop" onclick="closeChatSlide()"></div>
+    <button class="chat-btn-float" id="chatBtnFloat" onclick="toggleChatSlide()">💬</button>
+    <div class="chat-bar" id="chatBar">
+      <div class="chat-head" onclick="toggleChat()">
+            <div class="card-bar"></div>
+            <div class="chat-head-title">Obrolan Publik</div>
+            <div class="chat-arrow" id="chatArrow">▲</div>
+          </div>
+      <div class="chat-collapse" id="chatCollapse">
+        <div class="chat-msgs" id="chatBox"></div>
+        <div class="chat-input-row">
+          <input class="chat-input" id="chatInput" type="text" placeholder="Katakan sesuatu..." />
+            <button class="btn-send" id="sendChatBtn">Kirim</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<audio id="backsoundAudio" loop></audio>
+
+<script>
+/* ════ MOBILE ════ */
+function isMobileOrAndroid() { return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent); }
+function forceLandscape() {
+  if (!isMobileOrAndroid()) return;
+  const d=document.documentElement;
+  if (d.requestFullscreen) d.requestFullscreen().catch(()=>{});
+  else if (d.webkitRequestFullscreen) d.webkitRequestFullscreen();
+  if (screen.orientation?.lock) screen.orientation.lock('landscape').catch(()=>{});
+}
+document.addEventListener('click',forceLandscape,{once:true});
+document.addEventListener('touchstart',forceLandscape,{once:true});
+
+/* ════ LOADING SCREEN ════ */
+(function(){
+  const ls=document.getElementById('loadingScreen'),lb=document.getElementById('loadingBar'),lp=document.getElementById('loadingPercentage'),lst=document.getElementById('loadingStatus'),lt=document.getElementById('loadingTips'),pc=document.getElementById('particlesContainer');
+  const dur=Math.random()*5000+7000;
+  const tips=['Menghubungkan ke server...','Memuat senjata...','Menyinkronkan pemain...','Menyiapkan peta...','Mempersiapkan arena...','Mengonfigurasi kontrol...','Mencari target...','Menyelesaikan tahap peluncuran...','Kalibrasi sistem...','Siap bertempur!'];
+  let pct=0,lastTip=0,tipIdx=0; const start=Date.now();
+  function createParticle(){const p=document.createElement('div');p.className='particle';p.style.left=Math.random()*100+'%';p.style.top=Math.random()*100+'%';p.style.setProperty('--tx',(Math.random()-0.5)*100+'px');pc.appendChild(p);p.classList.add('active');setTimeout(()=>p.remove(),2000);}
+  const pi=setInterval(()=>{if(pct<100){createParticle();createParticle();}else clearInterval(pi);},200);
+  function update(){
+    const el=Date.now()-start,prog=Math.min(el/dur,1);
+    const ease=prog<0.5?2*prog*prog:-1+(4-2*prog)*prog;
+    pct=Math.floor(ease*100); lb.style.width=pct+'%'; lp.textContent=pct+'%';
+    const now=Date.now();
+    if(now-lastTip>1000&&tipIdx<tips.length){lst.textContent=tips[tipIdx];lt.textContent=tips[tipIdx];tipIdx++;lastTip=now;}
+    if(prog<1){requestAnimationFrame(update);}
+    else{lb.style.width='100%';lp.textContent='100%';lst.textContent='ARENA READY!';setTimeout(()=>{ls.style.transition='opacity 0.8s';ls.style.opacity='0';setTimeout(()=>ls.style.display='none',800);},500);}
+  }
+  window.addEventListener('load',()=>setTimeout(update,300));
+  if(document.readyState==='complete') setTimeout(update,300);
+})();
+
+/* ════ 3D CHARACTER (lobby left panel) ════ */
+(function(){
+  const canvas=document.getElementById('three-canvas'),wrap=canvas.parentElement;
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,1,0.1,100);
+  camera.position.set(0,1.4,5.2);
+  function resize(){renderer.setSize(wrap.clientWidth,wrap.clientHeight);camera.aspect=wrap.clientWidth/wrap.clientHeight;camera.updateProjectionMatrix();}
+  resize(); new ResizeObserver(resize).observe(wrap);
+  scene.add(new THREE.AmbientLight(0xffffff,0.35));
+  const key=new THREE.DirectionalLight(0xf0a500,2.8);key.position.set(3,6,4);scene.add(key);
+  const rim=new THREE.DirectionalLight(0xffd060,1.4);rim.position.set(-4,2,-3);scene.add(rim);
+  const fill=new THREE.PointLight(0xf0a500,0.9,12);fill.position.set(0,0,4);scene.add(fill);
+  const disc=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,0.03,48),new THREE.MeshBasicMaterial({color:0xf0a500,transparent:true,opacity:0.18}));disc.position.y=-1.52;scene.add(disc);
+  const mG=new THREE.MeshStandardMaterial({color:0xf0a500,metalness:0.82,roughness:0.22});
+  const mD=new THREE.MeshStandardMaterial({color:0x141008,metalness:0.45,roughness:0.65});
+  const mV=new THREE.MeshStandardMaterial({color:0xffd060,metalness:1.0,roughness:0.04,emissive:0xf0a500,emissiveIntensity:0.55});
+  const mA=new THREE.MeshStandardMaterial({color:0xc07800,metalness:0.88,roughness:0.22});
+  const mDA=new THREE.MeshStandardMaterial({color:0x241400,metalness:0.5,roughness:0.55});
+  const group=new THREE.Group();
+  const B=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);group.add(o);return o;};
+  const S=(r,m,x,y,z,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,8),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);group.add(o);return o;};
+  B(0.76,0.86,0.42,mG,0,0.10,0);B(0.60,0.52,0.26,mA,0,0.22,0.22);
+  B(0.04,0.42,0.05,mV,-0.18,0.22,0.35);B(0.04,0.42,0.05,mV,0.18,0.22,0.35);
+  B(0.80,0.17,0.44,mDA,0,-0.35,0);B(0.20,0.10,0.06,mV,0,-0.35,0.24);
+  const nk=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.14,0.16,8),mD);nk.position.set(0,0.60,0);group.add(nk);
+  B(0.50,0.50,0.50,mD,0,0.82,0);B(0.58,0.44,0.56,mG,0,0.94,0);B(0.12,0.11,0.52,mA,0,1.18,0);
+  B(0.44,0.14,0.08,mV,0,0.88,0.29);B(0.08,0.30,0.40,mA,-0.30,0.94,0);B(0.08,0.30,0.40,mA,0.30,0.94,0);
+  S(0.21,mA,-0.52,0.46,0,1,0.78,0.88);S(0.21,mA,0.52,0.46,0,1,0.78,0.88);
+  B(0.22,0.06,0.22,mV,-0.52,0.57,0);B(0.22,0.06,0.22,mV,0.52,0.57,0);
+  [-0.60,0.60].forEach((x,i)=>{
+    B(0.22,0.50,0.27,mG,x,0.12,0);B(0.24,0.12,0.29,mA,x,-0.15,0);
+    B(0.20,0.43,0.23,mD,x,-0.44,0);B(0.18,0.14,0.18,mG,x,-0.66,0);
+    if(i===1){B(0.10,0.22,0.54,mDA,x,-0.65,0.10);B(0.06,0.06,0.38,mA,x,-0.58,0.38);B(0.10,0.24,0.14,mG,x,-0.76,-0.06);}
+  });
+  [-0.22,0.22].forEach(x=>{
+    B(0.30,0.56,0.36,mG,x,-0.75,0);B(0.34,0.14,0.39,mA,x,-0.95,0);
+    B(0.26,0.49,0.31,mD,x,-1.28,0);B(0.30,0.16,0.40,mA,x,-1.54,0.03);
+  });
+  group.position.y=0.5; scene.add(group);
+  let dragging=false,px=0,py=0,rotY=0,rotX=0;
+  canvas.addEventListener('mousedown',e=>{dragging=true;px=e.clientX;py=e.clientY;});
+  window.addEventListener('mouseup',()=>{dragging=false;});
+  window.addEventListener('mousemove',e=>{if(!dragging)return;rotY+=(e.clientX-px)*0.009;px=e.clientX;rotX=Math.max(-0.45,Math.min(0.45,rotX+(e.clientY-py)*0.007));py=e.clientY;});
+  canvas.addEventListener('touchstart',e=>{dragging=true;px=e.touches[0].clientX;py=e.touches[0].clientY;});
+  canvas.addEventListener('touchend',()=>{dragging=false;});
+  canvas.addEventListener('touchmove',e=>{if(!dragging)return;rotY+=(e.touches[0].clientX-px)*0.009;px=e.touches[0].clientX;rotX=Math.max(-0.45,Math.min(0.45,rotX+(e.touches[0].clientY-py)*0.007));py=e.touches[0].clientY;});
+  let t=0;
+  (function animate(){requestAnimationFrame(animate);t+=0.016;group.rotation.y=rotY;group.rotation.x=rotX;group.position.y=0.5+Math.sin(t*0.7)*0.028;mV.emissiveIntensity=0.45+Math.sin(t*1.8)*0.12;renderer.render(scene,camera);})();
+})();
+
+/* ════ SOCKET + APP STATE ════ */
+const socket = io();
+let currentUserId=null, currentUsername=null, selectedDuration=5;
+let currentOnlineUsers=[];
+let _roomJoinFee=0;
+let _usersInRoom={};
+
+async function initializeFromSession(){
+  try{
+    const r=await fetch('/get-session-data');
+    if(!r.ok){document.body.innerHTML='';return;}
+    const d=await r.json();
+    currentUserId=d.userId; currentUsername=d.username;
+    document.getElementById('navUsername').textContent=currentUsername;
+    document.getElementById('navAvatarLetter').textContent=currentUsername.charAt(0).toUpperCase();
+    loadUserStats(); loadGameHistory(); loadChatHistory(); loadConvertList();
+    socket.emit('lobbyJoin',{userId:currentUserId,username:currentUsername});
+    loadRooms(1);
+  }catch(e){window.location.href='/';}
+}
+
+function loadUserStats(){ socket.emit('getLobbyStats',{userId:currentUserId}); }
+
+socket.on('lobbyStats',d=>{
+  if(d.error)return;
+  document.getElementById('totalGames').textContent=d.totalGames;
+  document.getElementById('totalWins').textContent=d.totalWins+'/'+(d.totalGames-d.totalWins);
+  document.getElementById('winRate').textContent=d.winRate+'%';
+  document.getElementById('playerPoints').textContent=d.points;
+  document.getElementById('navPoints').textContent=d.points;
+  const modalTotalGames = document.getElementById('modalTotalGames');
+  if(modalTotalGames){
+    modalTotalGames.textContent = d.totalGames;
+    document.getElementById('modalTotalWins').textContent = d.totalWins+'/'+(d.totalGames-d.totalWins);
+    document.getElementById('modalWinRate').textContent = d.winRate+'%';
+    document.getElementById('modalPlayerPoints').textContent = d.points;
+  }
+});
+
+function loadGameHistory(){ socket.emit('getGameHistory',{userId:currentUserId}); }
+
+socket.on('gameHistory',d=>{
+  const div=document.getElementById('gameHistory');
+  if(d.error||!d.games?.length){div.innerHTML='<div class="empty">No matches yet.</div>';return;}
+  div.innerHTML=d.games.map(g=>{const win=g.final_position==='WIN';return `<div class="history-item ${win?'win':'loss'}"><div class="hi-res">${win?'MENANG':'KALAH'}</div><div class="hi-id">${g.game_id.substr(0,16)}...</div><div class="hi-date">${new Date(g.created_at).toLocaleDateString()}</div></div>`;}).join('');
+});
+
+function renderOnlineUsers(list){
+  const c=document.getElementById('onlineUsersList');
+  if(!Array.isArray(list)||!list.length){c.innerHTML='<div class="empty">Tidak ada pemain online.</div>';return;}
+  c.innerHTML=list.map(u=>`<div class="online-item"><div class="online-dot"></div><span class="online-name">${u.username}</span><span class="online-id">#${u.userId}</span></div>`).join('');
+}
+socket.on('onlineUsersUpdate',d=>{currentOnlineUsers=(d?.onlineUsers)||[];renderOnlineUsers(currentOnlineUsers);});
+socket.on('onlineUsers',      d=>{currentOnlineUsers=(d?.onlineUsers)||[];renderOnlineUsers(currentOnlineUsers);});
+socket.on('usersInRooms',     d=>{_usersInRoom=d.usersInRooms||{};});
+socket.on('joinFeeInfo',      d=>{_roomJoinFee=d.joinFee||0;});
+
+/* ── CHAT ── */
+function appendChat({from,message,timestamp}){
+  const box=document.getElementById('chatBox');
+  const time=new Date(timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const el=document.createElement('div');el.className='chat-msg';
+  el.innerHTML=`<span class="chat-from">${from}</span><span class="chat-time">${time}</span>${message}`;
+  box.appendChild(el); box.scrollTop=box.scrollHeight;
+  const h=JSON.parse(localStorage.getItem('chatHistory')||'[]');
+  h.push({from,message,timestamp}); if(h.length>50) h.shift();
+  localStorage.setItem('chatHistory',JSON.stringify(h));
+}
+function loadChatHistory(){
+  const box=document.getElementById('chatBox');
+  JSON.parse(localStorage.getItem('chatHistory')||'[]').forEach(m=>{
+    const time=new Date(m.timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    const el=document.createElement('div');el.className='chat-msg';
+    el.innerHTML=`<span class="chat-from">${m.from}</span><span class="chat-time">${time}</span>${m.message}`;
+    box.appendChild(el);
+  });
+  document.getElementById('chatBox').scrollTop=99999;
+}
+socket.on('publicMessage',d=>appendChat(d));
+document.getElementById('sendChatBtn').addEventListener('click',()=>{
+  const inp=document.getElementById('chatInput');
+  const msg=inp.value.trim(); if(!msg)return;
+  socket.emit('publicMessage',{message:msg}); inp.value='';
+});
+document.getElementById('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('sendChatBtn').click();});
+
+/* ── DURATION ── */
+document.querySelectorAll('.dur-btn').forEach(btn=>btn.addEventListener('click',()=>{
+  document.querySelectorAll('.dur-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active'); selectedDuration=parseInt(btn.dataset.duration);
+}));
+
+/* ── FIND GAME ── */
+document.getElementById('startGameBtn').addEventListener('click',()=>{
+  const others=currentOnlineUsers.filter(u=>String(u.userId)!==String(currentUserId));
+  if(!others.length){alert('Tidak ada user online. Cari lawan tidak bisa dilakukan.');return;}
+  document.getElementById('startGameBtn').disabled=true;
+  document.getElementById('cancelSeekBtn').style.display='block';
+  document.getElementById('matchStatus').style.display='block';
+  socket.emit('seekGame',{userId:currentUserId,username:currentUsername,timeControl:selectedDuration});
+});
+socket.on('waitingForMatch',d=>{document.getElementById('statusText').textContent='⏳ Mencari lawan...';document.getElementById('countdown').textContent='Antrian: '+d.candidates;});
+socket.on('pairingFound',d=>{document.getElementById('statusText').textContent='✓ Lawan ditemukan!';let c=d.countdown||3;const iv=setInterval(()=>{if(c<=0)return clearInterval(iv);document.getElementById('countdown').textContent='Memulai dalam: '+c--;},1000);});
+socket.on('botSpawned',d=>{document.getElementById('statusText').textContent='🤖 Bot muncul!';document.getElementById('countdown').textContent=d.botUsername;});
+socket.on('autoJoinGame',d=>{window.location.href=`/game?gameId=${d.gameId}&count=${d.timeControl}`;});
+document.getElementById('cancelSeekBtn').addEventListener('click',()=>socket.emit('cancelSeek'));
+socket.on('seekCancelled',()=>{document.getElementById('startGameBtn').disabled=false;document.getElementById('cancelSeekBtn').style.display='none';document.getElementById('matchStatus').style.display='none';});
+socket.on('seekError',d=>{alert('Kesalahan: '+d.message);document.getElementById('startGameBtn').disabled=false;document.getElementById('cancelSeekBtn').style.display='none';document.getElementById('matchStatus').style.display='none';});
+
+/* ── TAB SWITCH ── */
+function switchTab(tab){
+  ['lobby','shop','novelty','convert','backsound'].forEach(t=>{
+    document.getElementById('tab'+t.charAt(0).toUpperCase()+t.slice(1))?.classList.toggle('active',tab===t);
+  });
+  document.getElementById('lobbyPage').style.display=tab==='lobby'?'flex':'none';
+  document.getElementById('shopPage').classList.toggle('active',tab==='shop');
+  document.getElementById('noveltyPage').classList.toggle('active',tab==='novelty');
+  document.getElementById('convertPage').classList.toggle('active',tab==='convert');
+  document.getElementById('backsoundPage').classList.toggle('active',tab==='backsound');
+  if(tab==='shop')loadWeaponShop();
+  if(tab==='novelty')loadNoveltyHistory();
+  if(tab==='convert')loadConvertList();
+}
+
+/* ════ ROOMS ════ */
+let roomPage=1, roomTotalPages=1;
+function loadRooms(page){ roomPage=Math.max(1,page); socket.emit('listRooms',{page:roomPage}); }
+
+socket.on('roomsListed',data=>{
+  const tbody=document.getElementById('inlineRoomTableBody');
+  if(!tbody)return;
+  roomTotalPages=data.totalPages||1;
+  if(data.rooms?.length){
+    tbody.innerHTML=data.rooms.map(r=>{
+      const full=r.playerCount>=r.max_players;
+      const minSet=r.min_players||2;
+      let statusDisplay='Terbuka',statusColor='var(--green)';
+      if(r.status==='started'||r.status==='penuh'){statusDisplay='Full';statusColor='var(--red)';}
+      else if(r.status==='selesai'){statusDisplay='Selesai';statusColor='var(--dim)';}
+      const canJoin=!full&&(r.status==='terbuka'||r.status==='waiting');
+      if(r.status==='terbuka'||r.status==='waiting'){
+        return `<tr>
+          <td style="font-weight:600;">${r.room_name}</td>
+          <td style="color:var(--dim);font-size:12px;">${r.creator_name||'—'}</td>
+          <td style="text-align:center;">${r.playerCount||0}</td>
+          <td style="text-align:center;color:var(--gold);">${minSet}</td>
+          <td style="text-align:center;color:var(--gold);">${(r.entry_fee||0).toLocaleString()} pts</td>
+          <td style="text-align:center;">${r.duration||5} min</td>
+          <td style="text-align:center;"><span style="color:${statusColor};">${statusDisplay}</span></td>
+          <td style="text-align:center;">${canJoin?`<button class="btn-join-room" onclick="joinRoom('${r.room_id}','${r.room_name}',${r.max_players},${minSet},${r.entry_fee||0})">Gabung</button>`:`<button class="btn-join-room" disabled>${statusDisplay}</button>`}</td>
+        </tr>`;
+      }
+    }).join('');
+  } else {
+    tbody.innerHTML='<tr><td colspan="7" class="empty" style="padding:18px 0;">Tidak ada ruangan tersedia.</td></tr>';
+  }
+  document.getElementById('roomPageInfo').textContent=`Page ${data.page} of ${data.totalPages}`;
+  document.getElementById('roomPrevBtn').disabled=data.page<=1;
+  document.getElementById('roomNextBtn').disabled=data.page>=data.totalPages;
+});
+
+document.getElementById('roomPrevBtn').addEventListener('click',()=>loadRooms(roomPage-1));
+document.getElementById('roomNextBtn').addEventListener('click',()=>loadRooms(roomPage+1));
+socket.on('roomListUpdated',()=>loadRooms(roomPage));
+
+/* ── CREATE ROOM MODAL ── */
+let modalDuration=5, modalMinPlayers=2, modalEntryFee=1000;
+
+document.getElementById('openCreateRoomBtn').addEventListener('click',()=>{
+  document.getElementById('createRoomModal').classList.add('show');
+  document.getElementById('modalRoomName').value='';
+  document.getElementById('modalEntryFee').value='1000';
+  document.getElementById('createRoomErr').textContent='';
+  modalDuration=5; modalMinPlayers=2; modalEntryFee=1000;
+  document.getElementById('minPlayerNum').textContent='2';
+  document.querySelectorAll('.dur-btn-sm').forEach((b,i)=>b.classList.toggle('active',i===0));
+});
+function closeCreateRoomModal(){ document.getElementById('createRoomModal').classList.remove('show'); }
+document.getElementById('createRoomModal').addEventListener('click',function(e){if(e.target===this)closeCreateRoomModal();});
+document.getElementById('modalDurGrid').addEventListener('click',e=>{const btn=e.target.closest('.dur-btn-sm');if(!btn)return;document.querySelectorAll('.dur-btn-sm').forEach(b=>b.classList.remove('active'));btn.classList.add('active');modalDuration=parseInt(btn.dataset.dur);});
+document.getElementById('minPlayerMinus').addEventListener('click',()=>{if(modalMinPlayers>1){modalMinPlayers--;document.getElementById('minPlayerNum').textContent=modalMinPlayers;}});
+document.getElementById('minPlayerPlus').addEventListener('click', ()=>{if(modalMinPlayers<10){modalMinPlayers++;document.getElementById('minPlayerNum').textContent=modalMinPlayers;}});
+  document.getElementById('confirmCreateRoomBtn').addEventListener('click',()=>{
+  const name=document.getElementById('modalRoomName').value.trim();
+  const feeValue = parseInt(document.getElementById('modalEntryFee').value, 10);
+  const errEl=document.getElementById('createRoomErr');
+  if(!name){errEl.textContent='Silakan masukkan nama ruangan.';return;}
+  if(modalMinPlayers<2){errEl.textContent='Jumlah minimum pemain tidak boleh kurang dari 2.';return;}
+  if(Number.isNaN(feeValue) || feeValue < minCreationPrice){errEl.textContent=`Biaya masuk minimal ${minCreationPrice} poin.`;return;}
+  if(!currentUserId){errEl.textContent='Belum masuk.';return;}
+  modalEntryFee = feeValue;
+  errEl.textContent='';
+  console.log('Sending createRoom with entryFee:', modalEntryFee, 'minCreationPrice:', minCreationPrice);
+  socket.emit('createRoom',{userId:currentUserId,username:currentUsername,roomName:name,duration:modalDuration,minPlayers:modalMinPlayers,entryFee:modalEntryFee});
+});
+
+socket.on('roomCreated',data=>{
+  if(data.success){
+    closeCreateRoomModal(); loadRooms(roomPage);
+    socket.emit('getLobbyStats',{userId:currentUserId});
+    currentRoomData={roomId:data.roomId,roomName:data.roomName||'Room',maxPlayers:data.maxPlayers||5,minPlayers:data.minPlayers||modalMinPlayers||2,entryFee:data.entryFee||1000,isCreator:true,creatorId:currentUserId};
+    openRoomDetailPage(data.roomId,data.roomName||'Room',data.maxPlayers||5,data.minPlayers||modalMinPlayers||2,data.entryFee||1000,true);
+    socket.emit('joinRoomChannel',{roomId:data.roomId});
+    socket.emit('getRoomState',{roomId:data.roomId});
+  } else {
+    document.getElementById('createRoomErr').textContent=data.message||'Gagal membuat ruangan.';
+  }
+});
+
+socket.on('roomError',data=>{
+  const message = data.message || 'Terjadi kesalahan ruangan.';
+
+  // Jika poin tidak cukup untuk join room atau redirectToLobby flag ada, redirect ke lobby
+  if ((message.includes('Need') && message.includes('points to join')) || message.includes('Points tidak cukup') || data.redirectToLobby) {
+    showLobbyNotification(message, 'error');
+    setTimeout(() => {
+      // Redirect ke lobby
+      switchTab('lobby');
+      // Close room detail modal if open
+      document.getElementById('roomDetailOverlay').classList.remove('show');
+      currentRoomData = null;
+    }, 2000);
+    return;
+  }
+
+  showLobbyNotification(message);
+  const errEl = document.getElementById('createRoomErr');
+  if(errEl) errEl.textContent = message;
+  const status=document.getElementById('rdStatusTxt');
+  if(status) status.textContent='⚠ '+message;
+});
+
+/* ── JOIN ROOM ── */
+let currentRoomData=null;
+function joinRoom(roomId,roomName,maxPlayers,minPlayers,entryFee=1000,isCreator=false){
+  if(!currentUserId){alert('Belum masuk');return;}
+  currentRoomData={roomId,roomName,maxPlayers:maxPlayers||5,minPlayers:minPlayers||2,entryFee:entryFee||1000,isCreator,creatorId:isCreator?currentUserId:null};
+  autoStartTriggered=false;
+  openRoomDetailPage(roomId,roomName,maxPlayers,minPlayers,entryFee,isCreator);
+  if(!isCreator){ socket.emit('joinRoom',{userId:currentUserId,username:currentUsername,roomId}); }
+  socket.emit('joinRoomChannel',{roomId});
+  if(!isCreator){ socket.emit('getRoomState',{roomId}); }
+}
+
+function openRoomDetailPage(roomId,roomName,maxPlayers,minPlayers,entryFee=1000,isCreator=false){
+  autoStartTriggered=false;
+  document.getElementById('rdTitle').textContent=roomName||'Nama Ruangan';
+  document.getElementById('rdId').textContent='#'+String(roomId).slice(-8).toUpperCase();
+  document.getElementById('rdPlayerBadge').textContent='0';
+  document.getElementById('rdMinInfo').textContent='Min: '+(minPlayers||2)+' pemain';
+  document.getElementById('rdEntryFeeInfo').textContent='Biaya masuk: '+(entryFee||0)+' pts';
+  document.getElementById('rdFullBadge').style.display='none';
+  document.getElementById('rdStatusTxt').textContent='⏳ Menunggu pemain...';
+  document.getElementById('rdPlayersList').innerHTML='';
+  const leaveBtn = document.getElementById('leaveRoomBtn');
+  if (leaveBtn) {
+    leaveBtn.disabled = !!isCreator;
+    leaveBtn.title = isCreator ? 'Pembuat ruangan tidak dapat meninggalkan ruangan' : 'Tinggalkan ruangan';
+  }
+  const box=document.getElementById('rdChatMsgs'); box.innerHTML='';
+  const savedChat=JSON.parse(localStorage.getItem(`roomChat_${roomId}`)||'[]');
+  savedChat.forEach(m=>{
+    const time=new Date(m.timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    const el=document.createElement('div');el.className='chat-msg';
+    const fromColor=m.from==='SYSTEM'?'var(--green)':'var(--gold)';
+    el.innerHTML=`<span style="color:${fromColor};font-weight:700;margin-right:4px;">${m.from}</span><span class="chat-time">${time}</span>${m.message}`;
+    box.appendChild(el);
+  });
+  box.scrollTop=box.scrollHeight;
+  document.getElementById('roomDetailOverlay').classList.add('show');
+}
+
+document.getElementById('leaveRoomBtn').addEventListener('click',()=>{
+  if(currentRoomData?.isCreator){alert('Pembuat tidak bisa meninggalkan ruangan');return;}
+  if(currentRoomData){socket.emit('leaveRoom',{userId:currentUserId,roomId:currentRoomData.roomId});socket.emit('leaveRoomChannel',{roomId:currentRoomData.roomId});}
+  autoStartTriggered=false;
+  document.getElementById('roomDetailOverlay').classList.remove('show');
+  currentRoomData=null; loadRooms(roomPage);
+});
+document.getElementById('rdStartRoomBtn')?.addEventListener('click',()=>{
+  if(!currentRoomData) return;
+  if(!currentRoomData.isCreator){showMiniToast('Hanya creator yang bisa memulai game.','err');return;}
+  const cnt = parseInt((document.getElementById('rdPlayerBadge').textContent||'0').split('/')[0],10) || 0;
+  if(cnt < 2){
+    showMiniToast('Butuh minimal 2 pemain untuk memulai.','err');
+    return;
+  }
+  socket.emit('startRoom',{userId:currentUserId,roomId:currentRoomData.roomId});
+  document.getElementById('rdStartRoomBtn').disabled = true;
+});
+document.getElementById('navStartRoomBtn')?.addEventListener('click',()=>{
+  if(!currentRoomData) return;
+  if(!currentRoomData.isCreator){showMiniToast('Hanya creator yang bisa memulai game.','err');return;}
+  const cnt = parseInt((document.getElementById('rdPlayerBadge').textContent||'0').split('/')[0],10) || 0;
+  if(cnt < 2){
+    showMiniToast('Butuh minimal 2 pemain untuk memulai.','err');
+    return;
+  }
+  socket.emit('startRoom',{userId:currentUserId,roomId:currentRoomData.roomId});
+  document.getElementById('navStartRoomBtn').disabled = true;
+});
+
+document.getElementById('dismissRoomBtn')?.addEventListener('click',()=>{
+  if(currentRoomData) socket.emit('dismissRoomModal',{userId:currentUserId,roomId:currentRoomData.roomId});
+  document.getElementById('roomDetailOverlay').classList.remove('show');
+});
+
+socket.on('roomJoined',data=>{
+  if(data.success){
+    renderRoomPlayers(data.members,currentRoomData?.roomId);
+    document.getElementById('rdPlayerBadge').textContent=data.members.length+'/'+(currentRoomData?.maxPlayers||5);
+    checkRoomAutoStart(data.members);
+  }
+});
+socket.on('roomState',data=>{
+  if(!currentRoomData||data.roomId!==currentRoomData.roomId)return;
+  if(data.entryFee!==undefined){ currentRoomData.entryFee=data.entryFee; document.getElementById('rdEntryFeeInfo').textContent='Biaya masuk: '+(data.entryFee||0)+' pts'; }
+  if(data.members){renderRoomPlayers(data.members,data.roomId);document.getElementById('rdPlayerBadge').textContent=data.members.length+'/'+(currentRoomData?.maxPlayers||5);checkRoomAutoStart(data.members);}
+});
+socket.on('roomMembersUpdated',data=>{
+  if(!currentRoomData||data.roomId!==currentRoomData.roomId)return;
+  renderRoomPlayers(data.members,data.roomId);
+  document.getElementById('rdPlayerBadge').textContent=data.members.length+'/'+(currentRoomData?.maxPlayers||5);
+  checkRoomAutoStart(data.members);
+});
+
+/* ════════════════════════════════════════════
+   ROOM PLAYER 3D — STAGE SPOTLIGHT VERSION
+   Karakter besar, berdiri bebas, bayangan di bawah,
+   lampu sorot panggung, bisa diputar/digeser.
+════════════════════════════════════════════ */
+function buildCharacterGroup(THREE) {
+  const mG  = new THREE.MeshStandardMaterial({color:0xf0a500, metalness:0.82, roughness:0.22});
+  const mD  = new THREE.MeshStandardMaterial({color:0x141008, metalness:0.45, roughness:0.65});
+  const mV  = new THREE.MeshStandardMaterial({color:0xffd060, metalness:1.0,  roughness:0.04, emissive:0xf0a500, emissiveIntensity:0.55});
+  const mA  = new THREE.MeshStandardMaterial({color:0xc07800, metalness:0.88, roughness:0.22});
+  const mDA = new THREE.MeshStandardMaterial({color:0x241400, metalness:0.5,  roughness:0.55});
+
+  const group = new THREE.Group();
+  const B=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);group.add(o);return o;};
+  const S=(r,m,x,y,z,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,8),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);group.add(o);return o;};
+
+  B(0.76,0.86,0.42,mG,0,0.10,0); B(0.60,0.52,0.26,mA,0,0.22,0.22);
+  B(0.04,0.42,0.05,mV,-0.18,0.22,0.35); B(0.04,0.42,0.05,mV,0.18,0.22,0.35);
+  B(0.80,0.17,0.44,mDA,0,-0.35,0); B(0.20,0.10,0.06,mV,0,-0.35,0.24);
+  const nk=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.14,0.16,8),mD); nk.position.set(0,0.60,0); group.add(nk);
+  B(0.50,0.50,0.50,mD,0,0.82,0); B(0.58,0.44,0.56,mG,0,0.94,0); B(0.12,0.11,0.52,mA,0,1.18,0);
+  B(0.44,0.14,0.08,mV,0,0.88,0.29); B(0.08,0.30,0.40,mA,-0.30,0.94,0); B(0.08,0.30,0.40,mA,0.30,0.94,0);
+  S(0.21,mA,-0.52,0.46,0,1,0.78,0.88); S(0.21,mA,0.52,0.46,0,1,0.78,0.88);
+  B(0.22,0.06,0.22,mV,-0.52,0.57,0); B(0.22,0.06,0.22,mV,0.52,0.57,0);
+  [-0.60,0.60].forEach((x,i)=>{
+    B(0.22,0.50,0.27,mG,x,0.12,0); B(0.24,0.12,0.29,mA,x,-0.15,0);
+    B(0.20,0.43,0.23,mD,x,-0.44,0); B(0.18,0.14,0.18,mG,x,-0.66,0);
+    if(i===1){B(0.10,0.22,0.54,mDA,x,-0.65,0.10); B(0.06,0.06,0.38,mA,x,-0.58,0.38); B(0.10,0.24,0.14,mG,x,-0.76,-0.06);}
+  });
+  [-0.22,0.22].forEach(x=>{
+    B(0.30,0.56,0.36,mG,x,-0.75,0); B(0.34,0.14,0.39,mA,x,-0.95,0);
+    B(0.26,0.49,0.31,mD,x,-1.28,0); B(0.30,0.16,0.40,mA,x,-1.54,0.03);
+  });
+
+  return {group, mV};
+}
+
+function initPlayer3D(canvas, isCreator) {
+  const CW = canvas.width  || 160;
+  const CH = canvas.height || 230;
+
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(CW, CH);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.physicallyCorrectLights = true;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+
+  const scene  = new THREE.Scene();
+  const aspect = CW / CH;
+  // Tighter FOV so character fills the frame
+  const camera = new THREE.PerspectiveCamera(38, aspect, 0.1, 100);
+  camera.position.set(0, 0.6, 4.8);
+  camera.lookAt(0, 0.2, 0);
+
+  /* ── Lighting: stage spotlight ── */
+  // Very dim ambient
+  scene.add(new THREE.AmbientLight(0x101018, 0.8));
+
+  // Main spotlight from upper-front — cone of light
+  const spot = new THREE.SpotLight(
+    isCreator ? 0xffd080 : 0xd0c0ff,
+    isCreator ? 120 : 80
+  );
+  spot.position.set(0, 9, 5);
+  spot.target.position.set(0, 0, 0);
+  spot.angle    = Math.PI / 10;
+  spot.penumbra = 0.55;
+  spot.decay    = 1.8;
+  spot.distance = 22;
+  spot.castShadow = true;
+  spot.shadow.mapSize.width  = 512;
+  spot.shadow.mapSize.height = 512;
+  spot.shadow.camera.near = 1;
+  spot.shadow.camera.far  = 25;
+  scene.add(spot);
+  scene.add(spot.target);
+
+  // Rim light from behind-left (dramatic)
+  const rim = new THREE.DirectionalLight(0x2040ff, 1.8);
+  rim.position.set(-4, 3, -4);
+  scene.add(rim);
+
+  // Warm fill from front-right (subtle)
+  const fill = new THREE.PointLight(0xff8020, isCreator ? 8 : 4, 9);
+  fill.position.set(2.5, 1.5, 3.5);
+  scene.add(fill);
+
+  /* ── Floor shadow receiver ── */
+  const floorGeo = new THREE.PlaneGeometry(6, 6);
+  const floorMat = new THREE.ShadowMaterial({opacity: 0.55});
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -1.55;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // Soft glow disc under feet
+  const glowGeo = new THREE.CircleGeometry(1.0, 40);
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: isCreator ? 0xf0a500 : 0x8060ff,
+    transparent: true,
+    opacity: 0.18,
+    depthWrite: false
+  });
+  const glow = new THREE.Mesh(glowGeo, glowMat);
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = -1.54;
+  scene.add(glow);
+
+  // Hard shadow disc (fake AO)
+  const shadowGeo = new THREE.CircleGeometry(0.7, 40);
+  const shadowMat = new THREE.MeshBasicMaterial({
+    color: 0x000000,
+    transparent: true,
+    opacity: 0.50,
+    depthWrite: false
+  });
+  const shadowDisc = new THREE.Mesh(shadowGeo, shadowMat);
+  shadowDisc.rotation.x = -Math.PI / 2;
+  shadowDisc.position.y = -1.53;
+  scene.add(shadowDisc);
+
+  /* ── Character ── */
+  const {group, mV} = buildCharacterGroup(THREE);
+  // Creator faces forward; members have slight angle variation
+  group.rotation.y = isCreator ? 0 : (Math.random() - 0.5) * 0.6;
+  group.position.y = 0.3;
+  // Enable shadow casting on all meshes
+  group.traverse(obj => {
+    if (obj.isMesh) {
+      obj.castShadow    = true;
+      obj.receiveShadow = true;
+    }
+  });
+  scene.add(group);
+
+  /* ── Drag to rotate ── */
+  let dragging = false, px = 0, py = 0;
+  let rotY = group.rotation.y, rotX = 0;
+
+  function onDown(cx, cy) { dragging = true; px = cx; py = cy; }
+  function onUp()          { dragging = false; }
+  function onMove(cx, cy) {
+    if (!dragging) return;
+    rotY += (cx - px) * 0.011; px = cx;
+    rotX  = Math.max(-0.5, Math.min(0.5, rotX + (cy - py) * 0.008)); py = cy;
+  }
+
+  canvas.addEventListener('mousedown',  e => { onDown(e.clientX, e.clientY); e.preventDefault(); });
+  window.addEventListener('mouseup',    () => onUp());
+  window.addEventListener('mousemove',  e => onMove(e.clientX, e.clientY));
+  canvas.addEventListener('touchstart', e => { onDown(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, {passive:false});
+  canvas.addEventListener('touchend',   () => onUp());
+  canvas.addEventListener('touchmove',  e => { onMove(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, {passive:false});
+
+  /* ── Animate ── */
+  let t = Math.random() * Math.PI * 2; // offset so each player floats at different phase
+  const baseY = 0.3;
+  const animate = () => {
+    requestAnimationFrame(animate);
+    t += 0.016;
+    group.rotation.y = rotY + Math.sin(t * 0.3) * 0.04; // gentle idle sway
+    group.rotation.x = rotX;
+    const bobY = Math.sin(t * 0.65) * 0.032;
+    group.position.y = baseY + bobY;
+
+    // Shadow shrinks/grows with bob
+    const shadowScale = 1 - Math.abs(bobY) * 0.18;
+    shadowDisc.scale.set(shadowScale, shadowScale, shadowScale);
+    glow.scale.set(shadowScale * 1.1, shadowScale * 1.1, 1);
+
+    // Emissive pulse
+    mV.emissiveIntensity = 0.42 + Math.sin(t * 1.9) * 0.14;
+
+    // Spotlight breathe (creator only)
+    if (isCreator) {
+      spot.intensity = 120 + Math.sin(t * 0.8) * 12;
+    }
+
+    renderer.render(scene, camera);
+  };
+  animate();
+}
+
+/* ── Render players (no card, pure stage) ── */
+function renderRoomPlayers(members, roomId) {
+  const list = document.getElementById('rdPlayersList');
+  if (!members?.length) {
+    list.innerHTML = '<div class="empty" style="padding:48px 0;">Belum ada pemain.</div>';
+    return;
+  }
+
+  list.innerHTML = members.map((m, i) => {
+    const isCreator = i === 0;
+    const nameClass = isCreator ? 'creator' : 'member';
+    const roleClass = isCreator ? 'host' : '';
+    const roleLabel = isCreator ? '★ TUAN RUMAH' : 'PEMAIN';
+    const itemClass = isCreator ? 'room-player-item is-creator' : 'room-player-item';
+    return `
+      <div class="${itemClass}">
+        <canvas class="room-player-canvas" width="160" height="230"></canvas>
+        <div class="room-player-info">
+          <div class="room-player-name ${nameClass}">${m.username}</div>
+          <div class="room-player-role ${roleClass}">${roleLabel}</div>
+          <div class="room-player-drag-hint">⟳ geser &amp; putar</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  // Init 3D for each canvas after DOM is rendered
+  requestAnimationFrame(() => {
+    const canvases = list.querySelectorAll('.room-player-canvas');
+    canvases.forEach((canvas, idx) => initPlayer3D(canvas, idx === 0));
+  });
+}
+
+let autoStartTriggered=false;
+function checkRoomAutoStart(members){
+  if(!currentRoomData)return;
+  const cnt=members.length,max=currentRoomData.maxPlayers||5,min=currentRoomData.minPlayers||2;
+  const statusTxt=document.getElementById('rdStatusTxt');
+  const fullBadge=document.getElementById('rdFullBadge');
+  const minInfo=document.getElementById('rdMinInfo');
+  const startBtn=document.getElementById('rdStartRoomBtn');
+  const navStartBtn=document.getElementById('navStartRoomBtn');
+
+  minInfo.textContent='Min: '+min+' pemain';
+
+  if(startBtn){
+    if(currentRoomData.isCreator && cnt>=min){
+      startBtn.style.display='block';
+      startBtn.disabled = false;
+      if(navStartBtn){ navStartBtn.style.display = 'inline-block'; navStartBtn.disabled = false; }
+      statusTxt.textContent='⏳ Tekan START untuk memulai game';
+    } else {
+      startBtn.style.display='none';
+      if(navStartBtn){ navStartBtn.style.display = 'none'; }
+      if(currentRoomData.isCreator){
+        statusTxt.textContent = cnt >= min ? '⏳ Menunggu Anda tekan START...' : '⏳ Menunggu '+min+' pemain...';
+      } else {
+        statusTxt.textContent='⏳ Menunggu creator memulai game...';
+      }
+    }
+  }
+
+  if(cnt>=max){
+    fullBadge.style.display='inline';
+    fullBadge.textContent='✓ PENUH';
+  } else {
+    fullBadge.style.display='none';
+  }
+}
+
+function appendRoomChat(from,message,timestamp){
+  const box=document.getElementById('rdChatMsgs'); if(!box)return;
+  const time=new Date(timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const el=document.createElement('div');el.className='chat-msg';
+  const fromColor=from==='SYSTEM'?'var(--green)':'var(--gold)';
+  el.innerHTML=`<span style="color:${fromColor};font-weight:700;margin-right:4px;">${from}</span><span class="chat-time">${time}</span>${message}`;
+  box.appendChild(el); box.scrollTop=box.scrollHeight;
+  if(currentRoomData?.roomId){
+    const key=`roomChat_${currentRoomData.roomId}`;
+    const h=JSON.parse(localStorage.getItem(key)||'[]');
+    h.push({from,message,timestamp}); if(h.length>100) h.shift();
+    localStorage.setItem(key,JSON.stringify(h));
+  }
+}
+
+socket.on('roomMessage',data=>{if(!currentRoomData||data.roomId!==currentRoomData.roomId)return;appendRoomChat(data.from,data.message,data.timestamp);});
+document.getElementById('rdSendBtn').addEventListener('click',()=>{const inp=document.getElementById('rdChatInput');const msg=inp.value.trim();if(!msg||!currentRoomData)return;socket.emit('roomMessage',{roomId:currentRoomData.roomId,message:msg});inp.value='';});
+document.getElementById('rdChatInput').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('rdSendBtn').click();});
+
+socket.on('lobbyNotification', data => {
+  if (data.type === 'win') {
+    showWinNotification(data.message);
+  } else {
+    showLobbyNotification(data.message, data.type || 'error');
+  }
+});
+
+socket.on('roomClosed',data=>{
+  if(currentRoomData&&data.roomId===currentRoomData.roomId){document.getElementById('roomDetailOverlay').classList.remove('show');currentRoomData=null;}
+  loadRooms(roomPage);
+});
+
+/* ── AUTO OPEN ROOM (setelah terima invite) ── */
+socket.on('autoOpenRoom',data=>{
+  currentRoomData={roomId:data.roomId,roomName:data.roomName,maxPlayers:data.maxPlayers,minPlayers:data.minPlayers,entryFee:data.entryFee||0,isCreator:false};
+  autoStartTriggered=false;
+  openRoomDetailPage(data.roomId,data.roomName,data.maxPlayers,data.minPlayers,data.entryFee||0,false);
+  socket.emit('joinRoomChannel',{roomId:data.roomId});
+  socket.emit('getRoomState',{roomId:data.roomId});
+});
+
+/* ════ POINTS UPDATED ════ */
+socket.on('pointsUpdated',d=>{
+  if(d?.points!==undefined){document.getElementById('playerPoints').textContent=d.points;document.getElementById('navPoints').textContent=d.points;}
+});
+
+/* ════ CONVERT ════ */
+const CONVERT_STORAGE_KEY='convertHistory';
+function saveConvertToStorage(req){let h=JSON.parse(localStorage.getItem(CONVERT_STORAGE_KEY))||[];if(!h.find(x=>x.id===req.id)){h.unshift(req);h=h.slice(0,50);localStorage.setItem(CONVERT_STORAGE_KEY,JSON.stringify(h));}}
+function getConvertFromStorage(){return JSON.parse(localStorage.getItem(CONVERT_STORAGE_KEY))||[];}
+function mergeAndUpdateConvertHistory(serverRequests){let stored=getConvertFromStorage();serverRequests.forEach(sr=>{const idx=stored.findIndex(s=>s.id===sr.id);if(idx>=0)stored[idx]={...stored[idx],...sr};else stored.unshift(sr);});stored=stored.slice(0,50);localStorage.setItem(CONVERT_STORAGE_KEY,JSON.stringify(stored));return stored;}
+function loadConvertList(){
+  const body=document.getElementById('convertTableBody');
+  let local=getConvertFromStorage();
+  if(local.length>0){body.innerHTML=local.slice(0,10).map(item=>`<tr><td>${item.id}</td><td>${item.amount}</td><td style="color:${item.status==='pending'?'var(--gold)':item.status==='approved'?'var(--green)':'var(--red)'}">${item.status}</td><td>${new Date(item.createdAt).toLocaleDateString()}</td></tr>`).join('');}
+  else{body.innerHTML='<tr><td colspan="4" style="color:var(--dim);padding:16px 0;">Belum ada permintaan.</td></tr>';}  
+  fetch('/convert_list').then(r=>r.json()).then(data=>{if(data.requests?.length){const merged=mergeAndUpdateConvertHistory(data.requests);body.innerHTML=merged.slice(0,10).map(item=>`<tr><td>${item.id}</td><td>${item.amount}</td><td style="color:${item.status==='pending'?'var(--gold)':item.status==='approved'?'var(--green)':'var(--red)'}">${item.status}</td><td>${new Date(item.createdAt).toLocaleDateString()}</td></tr>`).join('');}}).catch(()=>{});
+}
+document.getElementById('submitConvertBtn').addEventListener('click',async()=>{
+  const amount=Number(document.getElementById('convertAmount').value);
+  if(!amount||amount<=0){document.getElementById('convertStatus').textContent='Masukkan jumlah yang valid.';return;}
+  const res=await fetch('/convert_point',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount})});
+  const data=await res.json();
+  document.getElementById('convertStatus').textContent=data.success?`Diantrikan (ID: ${data.requestId})`:(data.message||'Gagal');
+  if(data.success){saveConvertToStorage({id:data.requestId,amount,status:'pending',createdAt:new Date().toISOString()});document.getElementById('convertAmount').value='';loadConvertList();socket.emit('getLobbyStats',{userId:currentUserId});}
+});
+
+/* ════ BACKSOUND ════ */
+function loadBacksound(){
+  fetch('/get-backsound').then(res=>res.json()).then(data=>{
+    document.getElementById('backsoundAudio').src=data.backsound||'back.mp3';
+    document.getElementById('backsoundAudio').play().catch(()=>{});
+  }).catch(()=>{document.getElementById('backsoundAudio').src='back.mp3';document.getElementById('backsoundAudio').play().catch(()=>{});});
+}
+document.getElementById('uploadBacksoundBtn').addEventListener('click',()=>{
+  const file=document.getElementById('backsoundFile').files[0];
+  if(!file){document.getElementById('backsoundStatus').textContent='Pilih file terlebih dahulu.';return;}
+  const fd=new FormData();fd.append('backsound',file);
+  fetch('/upload-backsound',{method:'POST',body:fd}).then(r=>r.json()).then(data=>{document.getElementById('backsoundStatus').textContent=data.success?'Terunggah!':'Gagal.';if(data.success){loadBacksound();document.getElementById('backsoundFile').value='';}}).catch(()=>{document.getElementById('backsoundStatus').textContent='Unggah gagal.';});
+});
+document.getElementById('playBacksoundBtn').addEventListener('click',()=>document.getElementById('backsoundAudio').play());
+document.getElementById('stopBacksoundBtn').addEventListener('click',()=>{document.getElementById('backsoundAudio').pause();document.getElementById('backsoundAudio').currentTime=0;});
+
+/* ════ WEAPON SHOP ════ */
+const weapons=[{id:'rifle',name:'Rifle',icon:'🔫',ammo:'30/10',damage:'Normal',price:0,isTurbo:false},{id:'heavy',name:'Heavy Gun',icon:'🎯',ammo:'30/10',damage:'High',price:0,isTurbo:false},{id:'turbo',name:'Turbo Weapon',icon:'⚡',ammo:'100/20',damage:'MASSIVE',price:5000,duration:'1 DAY',isTurbo:true}];
+const consumables=[{id:'grenades_5',name:'5x Grenades',icon:'💣',description:'5 grenades',price:3000,quantity:5},{id:'ammo_rifle',name:'100x Rifle Ammo',icon:'🔩',description:'100 rifle rounds',price:5000,quantity:100},{id:'ammo_heavy',name:'100x Heavy Ammo',icon:'⚙️',description:'100 heavy rounds',price:6000,quantity:100},{id:'ammo_turbo',name:'150x Turbo Ammo',icon:'⚡',description:'150 turbo rounds',price:10000,quantity:150}];
+let purchasedWeapons=[],purchasedConsumables={};
+function loadWeaponShop(){
+  const grid=document.getElementById('weaponShopGrid');if(!grid)return;
+  const stored=localStorage.getItem('purchasedConsumables');if(stored)purchasedConsumables=JSON.parse(stored);
+  const wHTML=weapons.map(w=>{const owned=purchasedWeapons.some(pw=>pw.id===w.id);const exp=owned&&new Date(purchasedWeapons.find(pw=>pw.id===w.id).expireAt)<new Date();return `<div class="weapon-card ${w.isTurbo?'turbo':''}">${w.isTurbo?`<div class="duration-badge">⏱ ${w.duration}</div>`:''}<div class="weapon-icon">${w.icon}</div><div class="weapon-name">${w.name}</div><div class="weapon-stats"><div>Ammo: ${w.ammo}</div><div>Damage: ${w.damage}</div></div><div class="weapon-price">${w.price>0?w.price+' pts':'Gratis'}</div><button class="btn-buy" ${owned&&!exp?'disabled':''} onclick="buyWeapon('${w.id}',${w.price})">${owned&&!exp?'✓ Dimiliki':'BELI'}</button></div>`;}).join('');
+  const cHTML=consumables.map(c=>{const owned=purchasedConsumables[c.id]||0;return `<div class="weapon-card"><div class="weapon-icon">${c.icon}</div><div class="weapon-name">${c.name}</div><div class="weapon-stats"><div>${c.description}</div>${owned>0?`<div style="color:#90EE90">Dimiliki: ${owned}</div>`:''}</div><div class="weapon-price">${c.price} pts</div><button class="btn-buy" onclick="buyConsumable('${c.id}',${c.price},${c.quantity})">BELI</button></div>`;}).join('');
+  grid.innerHTML=`<div style="grid-column:1/-1;font-weight:bold;font-size:1.1em;color:var(--gold);margin-top:10px;margin-bottom:10px;">SENJATA</div>${wHTML}<div style="grid-column:1/-1;font-weight:bold;font-size:1.1em;color:var(--gold);margin-top:20px;margin-bottom:10px;">AMUNISI & GRANAT</div>${cHTML}`;
+  updatePurchasedList();
+}
+function buyWeapon(id,price){
+  if(price>0){const pts=parseInt(document.getElementById('navPoints').textContent)||0;if(pts<price){alert('Poin tidak cukup!');return;}document.getElementById('navPoints').textContent=pts-price;document.getElementById('playerPoints').textContent=pts-price;const w=weapons.find(x=>x.id===id);const exp=w.isTurbo?new Date(Date.now()+86400000).toISOString():null;purchasedWeapons.push({id,name:w.name,boughtAt:new Date().toISOString(),expireAt:exp});localStorage.setItem('purchasedWeapons',JSON.stringify(purchasedWeapons));loadWeaponShop();}
+}
+function buyConsumable(id,price,qty){const pts=parseInt(document.getElementById('navPoints').textContent)||0;if(pts<price){alert('Poin tidak cukup!');return;}document.getElementById('navPoints').textContent=pts-price;document.getElementById('playerPoints').textContent=pts-price;if(!purchasedConsumables[id])purchasedConsumables[id]=0;purchasedConsumables[id]+=qty;localStorage.setItem('purchasedConsumables',JSON.stringify(purchasedConsumables));alert('✓ Berhasil dibeli!');loadWeaponShop();}
+function updatePurchasedList(){const list=document.getElementById('purchasedList');if(!list)return;if(!purchasedWeapons.length){list.innerHTML='<div class="empty">Belum ada senjata yang dibeli.</div>';return;}list.innerHTML=purchasedWeapons.map(pw=>{const exp=pw.expireAt&&new Date(pw.expireAt)<new Date();const left=pw.expireAt?Math.ceil((new Date(pw.expireAt)-new Date())/3600000):null;return `<div class="purchased-item"><div><div class="purchased-name">${pw.name}</div><div class="purchased-expire">${pw.expireAt?(exp?'KADALUARSA':`Berakhir dalam ${left} jam`):'Permanen'}</div></div><div class="status-active">${exp?'KADALUARSA':'AKTIF'}</div></div>`;}).join('');}
+function loadPurchasedWeapons(){const s=localStorage.getItem('purchasedWeapons');if(s)purchasedWeapons=JSON.parse(s);}
+function loadPurchasedConsumables(){const s=localStorage.getItem('purchasedConsumables');if(s)purchasedConsumables=JSON.parse(s);}
+loadPurchasedWeapons(); loadPurchasedConsumables();
+
+/* ════ CHAT TOGGLE ════ */
+let chatOpen=false;
+function toggleChat(){chatOpen=!chatOpen;document.getElementById('chatCollapse').classList.toggle('open',chatOpen);document.getElementById('chatArrow').classList.toggle('up',chatOpen);}
+let chatSlideOpen=false;
+function toggleChatSlide(){chatSlideOpen=!chatSlideOpen;document.getElementById('chatBar').classList.toggle('slide-in',chatSlideOpen);document.getElementById('chatBackdrop').classList.toggle('show',chatSlideOpen);}
+function closeChatSlide(){if(chatSlideOpen){chatSlideOpen=false;document.getElementById('chatBar').classList.remove('slide-in');document.getElementById('chatBackdrop').classList.remove('show');}}
+
+/* ════ MINI TOAST ════ */
+function showMiniToast(msg,type='ok'){
+  const old=document.querySelector('.mini-toast');if(old)old.remove();
+  const el=document.createElement('div');el.className=`mini-toast ${type}`;el.textContent=msg;
+  document.body.appendChild(el);setTimeout(()=>el.remove(),3000);
+}
+
+/* ════════════════════════════════════════════
+   INVITE SYSTEM
+════════════════════════════════════════════ */
+let inviteSelectedUserId=null, inviteSelectedUsername=null;
+let pendingInviteNotifs={};
+
+function openInviteModal(){
+  if(!currentRoomData){showMiniToast('Kamu belum berada di room.','err');return;}
+  const isCreator=currentRoomData.isCreator;
+  const inviterCost=isCreator?_roomJoinFee:_roomJoinFee+1000;
+  document.getElementById('inviteRoomInfo').innerHTML=
+    `RUANGAN: <strong style="color:var(--text)">${currentRoomData.roomName}</strong>&nbsp;|&nbsp;ID: #${String(currentRoomData.roomId).slice(-8).toUpperCase()}`;
+  document.getElementById('inviteCostInfo').innerHTML=inviterCost>0
+    ?`⚠ Biaya undangan yang kamu tanggung: <strong>${inviterCost.toLocaleString()} pts</strong><br>${isCreator?'(biaya join room, ditanggung kamu sebagai creator)':'(biaya join room + 1.000 pts biaya undangan)'}<br>Jika ditolak, poin dikembalikan otomatis.`
+    :`✓ Undangan gratis untuk room ini.`;
+  inviteSelectedUserId=null; inviteSelectedUsername=null;
+  document.getElementById('inviteSearchInput').value='';
+  document.getElementById('inviteSelectedWrap').style.display='none';
+  document.getElementById('confirmInviteBtn').disabled=true;
+  document.getElementById('confirmInviteBtn').textContent='✉  Kirim Undangan';
+  document.getElementById('inviteErr').textContent='';
+  renderInvitePlayerList('');
+  document.getElementById('inviteModal').classList.add('show');
+  setTimeout(()=>document.getElementById('inviteSearchInput').focus(),100);
+}
+
+function closeInviteModal(){ document.getElementById('inviteModal').classList.remove('show'); }
+document.getElementById('inviteModal').addEventListener('click',function(e){if(e.target===this)closeInviteModal();});
+
+function renderInvitePlayerList(query){
+  const container=document.getElementById('invitePlayerList');
+  const q=query.toLowerCase().trim();
+  const eligible=currentOnlineUsers.filter(u=>{
+    if(String(u.userId)===String(currentUserId))return false;
+    if(q&&!u.username.toLowerCase().includes(q))return false;
+    return true;
+  });
+  if(!eligible.length){container.innerHTML='<div style="padding:16px;text-align:center;font-size:13px;color:var(--dim);">Tidak ada pemain online yang bisa diundang.</div>';return;}
+  container.innerHTML=eligible.map(u=>{
+    const inRoom=!!_usersInRoom[String(u.userId)];
+    return `<div class="invite-player-item${inRoom?' in-room-user':''}" data-userid="${u.userId}" data-username="${u.username}" onclick="${inRoom?'':'selectInvitePlayer(\''+u.userId+'\',\''+u.username+'\')'}" style="${inRoom?'opacity:0.4;cursor:not-allowed;':''}">
+      <div class="invite-player-avatar">${u.username.charAt(0).toUpperCase()}</div>
+      <div class="invite-player-name">${u.username}</div>
+      <div class="invite-player-id">#${String(u.userId).padStart(4,'0')}</div>
+      ${inRoom?'<span class="invite-in-room-badge">IN ROOM</span>':''}
+    </div>`;
+  }).join('');
+}
+
+function selectInvitePlayer(userId,username){
+  inviteSelectedUserId=userId; inviteSelectedUsername=username;
+  document.querySelectorAll('.invite-player-item').forEach(el=>el.classList.toggle('selected',el.dataset.userid===String(userId)));
+  document.getElementById('inviteSelectedWrap').style.display='block';
+  document.getElementById('inviteSelectedPlayer').innerHTML=`<div class="invite-player-avatar">${username.charAt(0).toUpperCase()}</div><div style="flex:1;font-size:14px;font-weight:600;">${username}</div><div style="font-size:11px;color:var(--dim);font-family:'Barlow Condensed',sans-serif;">#${String(userId).padStart(4,'0')}</div>`;
+  document.getElementById('confirmInviteBtn').disabled=false;
+  document.getElementById('inviteErr').textContent='';
+}
+
+document.getElementById('inviteSearchInput').addEventListener('input',e=>{
+  renderInvitePlayerList(e.target.value);
+  inviteSelectedUserId=null; inviteSelectedUsername=null;
+  document.getElementById('inviteSelectedWrap').style.display='none';
+  document.getElementById('confirmInviteBtn').disabled=true;
+});
+
+document.getElementById('confirmInviteBtn').addEventListener('click',()=>{
+  if(!inviteSelectedUserId||!currentRoomData)return;
+  document.getElementById('inviteErr').textContent='';
+  document.getElementById('confirmInviteBtn').disabled=true;
+  document.getElementById('confirmInviteBtn').textContent='Mengirim...';
+  socket.emit('inviteToRoom',{roomId:currentRoomData.roomId,roomName:currentRoomData.roomName,targetUserId:inviteSelectedUserId,targetUsername:inviteSelectedUsername});
+});
+
+document.getElementById('inviteToRoomBtn')?.addEventListener('click',()=>openInviteModal());
+
+socket.on('inviteSent',data=>{
+  closeInviteModal();
+  document.getElementById('confirmInviteBtn').disabled=false;
+  document.getElementById('confirmInviteBtn').textContent='✉  Kirim Undangan';
+  showMiniToast(`Undangan terkirim ke ${data.targetUsername}! (−${data.costDeducted.toLocaleString()} pts)`,'ok');
+  document.getElementById('navPoints').textContent=data.newBalance;
+  document.getElementById('playerPoints').textContent=data.newBalance;
+});
+
+socket.on('inviteError',data=>{
+  document.getElementById('inviteErr').textContent=data.message||'Gagal mengirim undangan.';
+  document.getElementById('confirmInviteBtn').disabled=false;
+  document.getElementById('confirmInviteBtn').textContent='✉  Kirim Undangan';
+  if(!document.getElementById('inviteModal').classList.contains('show')){
+    showMiniToast(data.message||'Gagal mengirim undangan.','err');
+  }
+});
+
+socket.on('inviteAcceptedFeedback',data=>showMiniToast(`✓ ${data.targetUsername} menerima undangan!`,'ok'));
+socket.on('inviteRejectedFeedback',data=>{
+  showMiniToast(`✕ ${data.targetUsername} menolak undangan. +${data.refund.toLocaleString()} pts dikembalikan.`,'err');
+  const cur=parseInt(document.getElementById('navPoints').textContent)||0;
+  document.getElementById('navPoints').textContent=cur+data.refund;
+  document.getElementById('playerPoints').textContent=cur+data.refund;
+});
+socket.on('inviteRefunded',data=>{
+  document.getElementById('navPoints').textContent=data.newBalance;
+  document.getElementById('playerPoints').textContent=data.newBalance;
+});
+
+socket.on('roomInviteReceived',data=>showInviteNotification(data));
+
+function showInviteNotification(data){
+  const container=document.getElementById('inviteNotifContainer');
+  const notifId='invnotif_'+data.inviteId;
+  if(document.getElementById(notifId))return;
+  const el=document.createElement('div');
+  el.className='invite-notif'; el.id=notifId;
+  el.innerHTML=`
+    <div class="invite-notif-head">
+      <div class="invite-notif-icon">✉</div>
+      <div class="invite-notif-title">Undangan Room</div>
+      <button class="invite-notif-close" onclick="dismissInviteNotif('${data.inviteId}')">✕</button>
+    </div>
+    <div class="invite-notif-body">
+      <div class="invite-notif-from"><strong>${data.fromUsername}</strong> mengundang kamu bergabung</div>
+      <div class="invite-notif-room">Ruangan: <strong>${data.roomName}</strong> &nbsp;|&nbsp; Durasi: ${data.duration||5} mnt &nbsp;|&nbsp; Max: ${data.maxPlayers||5} pemain</div>
+      <div class="invite-notif-cost">✓ Gratis masuk — biaya sudah ditanggung pengundang</div>
+      <div class="invite-notif-btns">
+        <button class="btn-accept-invite" onclick="respondInvite('${data.inviteId}',true)">✓ Terima</button>
+        <button class="btn-reject-invite" onclick="respondInvite('${data.inviteId}',false)">✕ Tolak</button>
+      </div>
+    </div>
+    <div class="invite-notif-timer"></div>
+  `;
+  container.appendChild(el);
+  const timeout=setTimeout(()=>respondInvite(data.inviteId,false,true),30000);
+  pendingInviteNotifs[data.inviteId]={timeout,el};
+}
+
+function dismissInviteNotif(inviteId){
+  const item=pendingInviteNotifs[inviteId]; if(!item)return;
+  clearTimeout(item.timeout);
+  item.el.style.transition='opacity .3s,transform .3s';
+  item.el.style.opacity='0';item.el.style.transform='translateX(120%)';
+  setTimeout(()=>item.el.remove(),300);
+  delete pendingInviteNotifs[inviteId];
+}
+
+function respondInvite(inviteId,accept,isTimeout=false){
+  dismissInviteNotif(inviteId);
+  socket.emit('respondRoomInvite',{inviteId,accept:isTimeout?false:accept});
+}
+
+/* ════ LOGO + INIT ════ */
+async function loadLobbyLogo(){
+  try{const res=await fetch('/get-lobby-logo');const data=await res.json();if(data.success&&data.logoUrl){const img=document.getElementById('loadingLogo');if(img)img.src=data.logoUrl+'?t='+Date.now();}}catch(e){}
+}
+loadLobbyLogo();
+
+document.getElementById('logoutBtn').addEventListener('click',()=>{window.location.href='/';});
+
+// Load room config for dynamic placeholder
+let minCreationPrice = 3000; // default
+fetch('/get_room_config').then(r => r.json()).then(data => {
+  console.log('Room config loaded:', data);
+  minCreationPrice = data.creationPrice;
+  const input = document.getElementById('modalEntryFee');
+  if (input) {
+    input.placeholder = data.creationPrice;
+    input.min = data.creationPrice;
+  }
+}).catch(e => console.error('Failed to load room config', e));
+
+socket.on('connect',()=>initializeFromSession());
+if(socket.connected) initializeFromSession();
+loadBacksound();
+
+function loadNoveltyHistory(){
+  if(!currentUserId)return;
+  socket.emit('getUserNovelty', { userId: currentUserId });
+}
+
+socket.on('userNovelty', data => {
+  const container = document.getElementById('noveltyList');
+  if(!container) return;
+
+  if(!data.novelties || data.novelties.length === 0){
+    container.innerHTML = '<div class="empty">Belum ada turnamen yang diikuti.</div>';
+    return;
+  }
+
+  container.innerHTML = data.novelties.map(novelty => {
+    const trophyIcon = novelty.rank === 1 ? '🏆' : novelty.rank === 2 ? '🥈' : novelty.rank === 3 ? '🥉' : '🏅';
+    const rankText = novelty.rank === 1 ? 'Juara 1' : novelty.rank === 2 ? 'Juara 2' : novelty.rank === 3 ? 'Juara 3' : `Peringkat ${novelty.rank}`;
+    const dateStr = new Date(novelty.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+
+    return `
+      <div class="novelty-card">
+        <div class="novelty-3d">${novelty.rank === 1 ? '👑' : novelty.rank === 2 ? '🥈' : novelty.rank === 3 ? '🥉' : '🎖️'}</div>
+        <div class="novelty-info">
+          <div class="novelty-room">${novelty.roomName || 'Turnamen Arena'}</div>
+          <div class="novelty-rank">
+            <span class="novelty-trophy">${trophyIcon}</span>
+            <span>${rankText}</span>
+          </div>
+          <div class="novelty-date">${dateStr}</div>
+        </div>
+        
+      </div>
+    `;
+  }).join('');
+});
+
+function showLobbyNotification(message, type = 'error') {
+  const el = document.getElementById('lobbyNotification');
+  if (!el) return;
+
+  el.innerHTML = `
+    <span>${message}</span>
+    <button onclick="this.parentElement.style.display='none'" style="margin-left:10px; background:none; border:none; color:white; font-size:16px; cursor:pointer;">✕</button>
+  `;
+  el.style.background = type === 'success' ? 'rgba(0,255,0,0.9)' : 'rgba(255,0,0,0.9)';
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 5000);
+}
+
+function showWinNotification(message) {
+  const el = document.getElementById('lobbyNotification');
+  if (!el) return;
+
+  el.innerHTML = `
+    <span>${message}</span>
+    <button onclick="this.parentElement.style.display='none'" style="margin-left:10px; background:none; border:none; color:#000; font-size:16px; cursor:pointer;">✕</button>
+  `;
+  el.style.background = 'rgba(255,215,0,0.9)';
+  el.style.color = '#000';
+  el.style.fontWeight = 'bold';
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 8000);
+}
+</script>
+<div id="lobbyNotification" class="notification" style="display:none; position:fixed; top:20px; right:20px; background:rgba(255,0,0,0.9); color:white; padding:15px; border-radius:8px; z-index:10000; font-weight:bold; box-shadow:0 4px 8px rgba(0,0,0,0.3);"></div>
+</body>
+</html>

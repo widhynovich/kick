@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel — Arena</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Barlow+Condensed:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold: #f0a500;
+      --gold-dim: #8a6800;
+      --bg:  #09090b;
+      --bg2: #0f1014;
+      --bg3: #14161d;
+      --bg4: #1c1f28;
+      --border: rgba(240,165,0,0.18);
+      --border-hi: rgba(240,165,0,0.6);
+      --text: #bfc2cc;
+      --dim: #4a5060;
+      --red: #e05050;
+      --green: #50c060;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;min-height:100vh;display:flex;flex-direction:column;}
+
+    /* ── LOGIN ── */
+    .login-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:20px;}
+    .login-box{width:100%;max-width:440px;background:var(--bg2);border:1px solid var(--border-hi);padding:40px;}
+    .login-logo{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:800;letter-spacing:5px;color:var(--gold);margin-bottom:8px;}
+    .login-sub{font-size:12px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;margin-bottom:32px;}
+    .field-label{font-family:'Barlow Condensed',sans-serif;font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;display:block;margin-bottom:8px;}
+    .field-input{width:100%;padding:11px 14px;background:var(--bg4);border:1px solid var(--border);color:var(--text);font-family:'Rajdhani',sans-serif;font-size:14px;outline:none;transition:border-color .2s;margin-bottom:18px;}
+    .field-input:focus{border-color:rgba(240,165,0,.5);}
+    .btn-login{width:100%;padding:14px;background:linear-gradient(135deg,#b87800,#f0a500);border:none;color:#000;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;letter-spacing:4px;text-transform:uppercase;cursor:pointer;transition:all .2s;clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);}
+    .btn-login:hover{background:linear-gradient(135deg,#d08800,#ffc030);}
+    .login-err{font-size:12px;color:var(--red);margin-top:10px;min-height:18px;}
+
+    /* ── ADMIN APP ── */
+    .admin-app{flex:1;display:none;flex-direction:column;}
+    .admin-app.show{display:flex;}
+
+    /* navbar */
+    .admin-nav{flex-shrink:0;height:54px;background:rgba(9,9,11,0.98);border-bottom:1px solid var(--border-hi);display:flex;align-items:center;padding:0 28px;gap:0;}
+    .admin-brand{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:800;letter-spacing:5px;color:var(--gold);margin-right:40px;white-space:nowrap;}
+    .admin-brand span{color:#fff;}
+    .nav-tabs{display:flex;height:100%;gap:2px;}
+    .nav-tab{height:100%;padding:0 22px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--dim);font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;cursor:pointer;transition:color .2s,border-color .2s;white-space:nowrap;}
+    .nav-tab:hover{color:var(--text);}
+    .nav-tab.active{color:var(--gold);border-bottom-color:var(--gold);}
+    .nav-right{margin-left:auto;display:flex;align-items:center;gap:14px;}
+    .admin-avatar{width:28px;height:28px;background:linear-gradient(135deg,var(--gold),var(--gold-dim));border-radius:2px;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:800;color:#000;}
+    .admin-uname{font-size:13px;font-weight:600;}
+    .btn-logout-sm{padding:5px 14px;background:transparent;border:1px solid rgba(224,80,80,.4);color:var(--red);font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all .2s;}
+    .btn-logout-sm:hover{background:rgba(224,80,80,.1);border-color:var(--red);}
+
+    /* content area */
+    .admin-content{flex:1;overflow-y:auto;padding:36px 40px;display:flex;flex-direction:column;gap:28px;}
+
+    /* page sections */
+    .admin-page{display:none;flex-direction:column;gap:28px;}
+    .admin-page.active{display:flex;}
+
+    /* cards */
+    .card{background:var(--bg3);border:1px solid var(--border);}
+    .card-head{padding:13px 20px 11px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
+    .card-bar{width:3px;height:13px;background:var(--gold);flex-shrink:0;}
+    .card-title{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:3px;color:var(--gold);text-transform:uppercase;flex:1;}
+    .card-body{padding:28px;}
+
+    /* form elements */
+    .form-row{margin-bottom:20px;}
+    .form-label{font-family:'Barlow Condensed',sans-serif;font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;display:block;margin-bottom:8px;}
+    .form-input{width:100%;padding:11px 14px;background:var(--bg4);border:1px solid var(--border);color:var(--text);font-family:'Rajdhani',sans-serif;font-size:14px;outline:none;transition:border-color .2s;}
+    .form-input:focus{border-color:rgba(240,165,0,.5);}
+    .form-input-sm{width:160px;padding:9px 12px;background:var(--bg4);border:1px solid var(--border);color:var(--text);font-family:'Rajdhani',sans-serif;font-size:14px;outline:none;transition:border-color .2s;}
+    .form-input-sm:focus{border-color:rgba(240,165,0,.5);}
+    .form-row-inline{display:flex;align-items:center;gap:14px;margin-bottom:20px;flex-wrap:wrap;}
+    .form-note{font-size:11px;color:var(--dim);margin-top:6px;}
+
+    .btn-save{padding:12px 32px;background:linear-gradient(135deg,#b87800,#f0a500);border:none;color:#000;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:800;letter-spacing:3px;text-transform:uppercase;cursor:pointer;transition:all .2s;clip-path:polygon(5px 0%,100% 0%,calc(100% - 5px) 100%,0% 100%);}
+    .btn-save:hover{background:linear-gradient(135deg,#d08800,#ffc030);}
+    .btn-danger{padding:10px 24px;background:transparent;border:1px solid rgba(224,80,80,.5);color:var(--red);font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all .2s;}
+    .btn-danger:hover{background:rgba(224,80,80,.1);border-color:var(--red);}
+    .btn-action{padding:7px 16px;background:rgba(240,165,0,.1);border:1px solid var(--border-hi);color:var(--gold);font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;transition:all .2s;}
+    .btn-action:hover{background:rgba(240,165,0,.2);}
+
+    .status-ok{font-size:12px;color:var(--green);margin-top:10px;min-height:18px;}
+    .status-err{font-size:12px;color:var(--red);margin-top:10px;min-height:18px;}
+
+    /* config display */
+    .config-display{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+    .config-item{background:var(--bg4);border:1px solid var(--border);padding:14px 16px;}
+    .config-item-label{font-family:'Barlow Condensed',sans-serif;font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin-bottom:6px;}
+    .config-item-val{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:700;color:var(--gold);}
+
+    /* logo manager */
+    .logo-preview{width:100%;height:180px;background:var(--bg4);border:1px dashed var(--border-hi);display:flex;align-items:center;justify-content:center;margin-bottom:18px;overflow:hidden;}
+    .logo-preview img{max-width:100%;max-height:100%;object-fit:contain;}
+    .logo-preview-empty{font-size:12px;color:var(--dim);}
+    .file-drop-zone{width:100%;padding:18px;background:var(--bg4);border:1px dashed var(--border-hi);text-align:center;cursor:pointer;transition:all .2s;margin-bottom:14px;}
+    .file-drop-zone:hover,.file-drop-zone.drag{background:rgba(240,165,0,.05);border-color:var(--gold);}
+    .file-drop-zone-txt{font-size:13px;color:var(--dim);margin-top:4px;}
+    #logoFileInput{display:none;}
+
+    /* game management table */
+    .data-table{width:100%;border-collapse:collapse;font-size:13px;}
+    .data-table th{padding:9px 12px;border-bottom:1px solid var(--border);font-family:'Barlow Condensed',sans-serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);text-align:left;white-space:nowrap;}
+    .data-table td{padding:10px 12px;border-bottom:1px solid rgba(240,165,0,.04);vertical-align:middle;}
+    .data-table tr:last-child td{border-bottom:none;}
+    .data-table tr:hover td{background:rgba(240,165,0,.02);}
+
+    .badge{display:inline-block;padding:3px 10px;font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;}
+    .badge-green{background:rgba(80,192,96,.15);color:var(--green);border:1px solid rgba(80,192,96,.3);}
+    .badge-red{background:rgba(224,80,80,.15);color:var(--red);border:1px solid rgba(224,80,80,.3);}
+    .badge-gold{background:rgba(240,165,0,.12);color:var(--gold);border:1px solid var(--border);}
+
+    /* point topup panel */
+    .topup-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+
+    /* convert requests table */
+    .convert-actions{display:flex;gap:8px;}
+    .btn-approve{padding:5px 12px;background:rgba(80,192,96,.12);border:1px solid rgba(80,192,96,.4);color:var(--green);font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;cursor:pointer;transition:all .2s;}
+    .btn-approve:hover{background:rgba(80,192,96,.22);}
+    .btn-reject{padding:5px 12px;background:rgba(224,80,80,.1);border:1px solid rgba(224,80,80,.3);color:var(--red);font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;cursor:pointer;transition:all .2s;}
+    .btn-reject:hover{background:rgba(224,80,80,.2);}
+
+    /* stats row */
+    .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+    .stat-card{background:var(--bg4);border:1px solid var(--border);padding:16px;text-align:center;}
+    .stat-lbl{font-family:'Barlow Condensed',sans-serif;font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin-bottom:8px;}
+    .stat-val{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:700;color:var(--gold);}
+
+    /* alert */
+    .alert{padding:12px 16px;margin-bottom:16px;font-size:13px;font-weight:600;display:none;}
+    .alert.show{display:block;}
+    .alert-ok{background:rgba(80,192,96,.12);border:1px solid rgba(80,192,96,.4);color:var(--green);}
+    .alert-err{background:rgba(224,80,80,.12);border:1px solid rgba(224,80,80,.4);color:var(--red);}
+
+    /* refresh btn */
+    .btn-refresh{padding:7px 16px;background:rgba(240,165,0,.06);border:1px solid var(--border);color:var(--dim);font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;transition:all .2s;}
+    .btn-refresh:hover{background:rgba(240,165,0,.12);color:var(--text);}
+
+    /* empty state */
+    .tbl-empty{padding:24px;text-align:center;color:var(--dim);font-size:13px;}
+
+    ::-webkit-scrollbar{width:3px;}
+    ::-webkit-scrollbar-track{background:transparent;}
+    ::-webkit-scrollbar-thumb{background:var(--gold-dim);border-radius:2px;}
+  </style>
+</head>
+<body>
+
+<!-- ════ LOGIN ════ -->
+<div class="login-wrap" id="loginWrap">
+  <div class="login-box">
+    <div class="login-logo">⚔ ARENA <span style="color:#fff;">ADMIN</span></div>
+    <div class="login-sub">Administrator Access Only</div>
+    <div class="alert" id="loginAlert"></div>
+    <label class="field-label" for="loginUser">Username</label>
+    <input type="text" class="field-input" id="loginUser" placeholder="Admin username" autocomplete="off" />
+    <label class="field-label" for="loginPass">Password</label>
+    <input type="password" class="field-input" id="loginPass" placeholder="Admin password" />
+    <button class="btn-login" id="loginBtn">Login</button>
+    <div class="login-err" id="loginErr"></div>
+  </div>
+</div>
+
+<!-- ════ ADMIN APP ════ -->
+<div class="admin-app" id="adminApp">
+
+  <!-- NAVBAR -->
+  <nav class="admin-nav">
+    <div class="admin-brand">⚔ <span>ADMIN</span></div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="switchAdminTab('dashboard')" id="tabDashboard">Dashboard</button>
+      <button class="nav-tab" onclick="switchAdminTab('gameconfig')" id="tabGameconfig">Game Config</button>
+      <button class="nav-tab" onclick="switchAdminTab('roomconfig')" id="tabRoomconfig">Room Config</button>
+      <button class="nav-tab" onclick="switchAdminTab('players')" id="tabPlayers">Players</button>
+      <button class="nav-tab" onclick="switchAdminTab('convert')" id="tabConvert">Convert Requests</button>
+      <button class="nav-tab" onclick="switchAdminTab('logo')" id="tabLogo">Logo Manager</button>
+    </div>
+    <div class="nav-right">
+      <div class="admin-avatar" id="adminAvatar">A</div>
+      <span class="admin-uname" id="adminUname">Admin</span>
+      <button class="btn-logout-sm" id="logoutBtn">Logout</button>
+    </div>
+  </nav>
+
+  <!-- CONTENT -->
+  <div class="admin-content">
+
+    <!-- ── DASHBOARD ── -->
+    <div class="admin-page active" id="pageDashboard">
+
+      <div class="stats-row" id="dashStats">
+        <div class="stat-card"><div class="stat-lbl">Online Players</div><div class="stat-val" id="dOnline">—</div></div>
+        <div class="stat-card"><div class="stat-lbl">Active Games</div><div class="stat-val" id="dGames">—</div></div>
+        <div class="stat-card"><div class="stat-lbl">Open Rooms</div><div class="stat-val" id="dRooms">—</div></div>
+        <div class="stat-card"><div class="stat-lbl">Pending Converts</div><div class="stat-val" id="dConverts">—</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-bar"></div><div class="card-title">Current Configuration</div><button class="btn-refresh" onclick="loadDashboard()">↻ Refresh</button></div>
+        <div class="card-body">
+          <div class="config-display" id="dashConfig">
+            <div class="config-item"><div class="config-item-label">Entry Fee</div><div class="config-item-val" id="cfgFee">—</div></div>
+            <div class="config-item"><div class="config-item-label">Room Creation Price</div><div class="config-item-val" id="cfgRoomPrice">—</div></div>
+            <div class="config-item"><div class="config-item-label">Join Room Fee</div><div class="config-item-val" id="cfgJoinFee">—</div></div>
+            <div class="config-item"><div class="config-item-label">Max Players/Room</div><div class="config-item-val" id="cfgMaxPlayers">—</div></div>
+            <div class="config-item"><div class="config-item-label">Max Rooms</div><div class="config-item-val" id="cfgMaxRooms">—</div></div>
+            <div class="config-item"><div class="config-item-label">Min Players to Start</div><div class="config-item-val" id="cfgMinPlayers">—</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-bar"></div><div class="card-title">Online Players</div></div>
+        <div class="card-body" style="padding:0;">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Username</th><th>User ID</th><th>Status</th></tr></thead>
+            <tbody id="dashOnlineTbody"><tr><td colspan="4" class="tbl-empty">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /dashboard -->
+
+    <!-- ── GAME CONFIG ── -->
+    <div class="admin-page" id="pageGameconfig">
+
+      <div class="card">
+        <div class="card-head"><div class="card-bar"></div><div class="card-title">Entry Fee (Seek Game)</div></div>
+        <div class="card-body">
+          <p style="font-size:13px;color:var(--dim);margin-bottom:20px;">Biaya yang dipotong saat player mulai cari lawan (seek game). Pemenang mendapat reward sesuai struktur hadiah.</p>
+          <div class="form-row-inline">
+            <div>
+              <label class="form-label">Entry Fee (Points)</label>
+              <input type="number" class="form-input-sm" id="gcEntryFee" placeholder="3000" min="0" />
+            </div>
+            <div style="padding-top:20px;">
+              <button class="btn-save" id="saveEntryFeeBtn">Save Entry Fee</button>
+            </div>
+          </div>
+          <div class="status-ok" id="entryFeeStatus"></div>
+
+          <div style="margin-top:24px;padding:16px;background:var(--bg4);border:1px solid var(--border);">
+            <div style="font-family:'Barlow Condensed';font-size:10px;letter-spacing:2px;color:var(--gold);margin-bottom:12px;">REWARD STRUCTURE</div>
+            <table class="data-table" style="font-size:12px;">
+              <thead><tr><th>Players</th><th>Rank 1</th><th>Rank 2</th><th>Rank 3</th></tr></thead>
+              <tbody>
+                <tr><td>2 players</td><td style="color:var(--gold);">4,000 pts</td><td style="color:var(--dim);">0</td><td style="color:var(--dim);">0</td></tr>
+                <tr><td>3 players</td><td style="color:var(--gold);">5,000 pts</td><td style="color:var(--dim);">0</td><td style="color:var(--dim);">0</td></tr>
+                <tr><td>4 players</td><td style="color:var(--gold);">6,000 pts</td><td style="color:var(--dim);">0</td><td style="color:var(--dim);">0</td></tr>
+                <tr><td>5 players</td><td style="color:var(--gold);">7,000 pts</td><td style="color:var(--dim);">0</td><td style="color:var(--dim);">0</td></tr>
+                <tr><td>6+ players</td><td style="color:var(--gold);">8,000 pts</td><td style="color:var(--gold);">6,000 pts</td><td style="color:var(--gold);">4,000 pts</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /gameconfig -->
+
+    <!-- ── ROOM CONFIG ── -->
+    <div class="admin-page" id="pageRoomconfig">
+
+      <div class="card">
+        <div class="card-head"><div class="card-bar"></div><div class="card-title">Room Settings</div></div>
+        <div class="card-body">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+
+            <div class="form-row">
+              <label class="form-label">Room Creation Price (Points)</label>
+              <input type="number" class="form-input" id="rcCreatePrice" placeholder="3000" min="0" />
+              <div class="form-note">Biaya yang dipotong saat membuat room.</div>
+            </div>
+
+            <div class="form-row">
+              <label class="form-label">Join Room Fee (Points)</label>
+              <input type="number" class="form-input" id="rcJoinFee" placeholder="3000" min="3000" />
+              <div class="form-note">Biaya yang dipotong saat player join room orang lain.</div>
+            </div>
+
+            <div class="form-row">
+              <label class="form-label">Max Players per Room (1–20)</label>
+              <input type="number" class="form-input" id="rcMaxPlayers" placeholder="5" min="1" max="20" />
+            </div>
+
+            <div class="form-row">
+              <label class="form-label">Default Min Players to Start (1–10)</label>
+              <input type="number" class="form-input" id="rcMinPlayers" placeholder="2" min="1" max="10" />
+              <div class="form-note">Default saat host tidak mengubah setting min player.</div>
+            </div>
+
+            <div class="form-row">
+              <label class="form-label">Max Rooms Count</label>
+              <input type="number" class="form-input" id="rcMaxRooms" placeholder="100" min="1" />
+            </div>
+
+            <div class="form-row">
+              <label class="form-label">Duration Options (menit, pisah koma)</label>
+              <input type="text" class="form-input" id="rcDurations" placeholder="5,10,20" />
+            </div>
+
+          </div>
+
+          <div style="margin-top:8px;">
+            <button class="btn-save" id="saveRoomConfigBtn">Save Room Config</button>
+            <div class="status-ok" id="roomConfigStatus"></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /roomconfig -->
+
+    <!-- ── PLAYERS ── -->
+    <div class="admin-page" id="pagePlayers">
+
+      <div class="card">
+        <div class="card-head"><div class="card-bar"></div><div class="card-title">Top-Up / Adjust Points</div></div>
+        <div class="card-body">
+          <div class="topup-grid">
+            <div>
+              <div class="form-row">
+                <label class="form-label">Username Target</label>
+                <input type="text" class="form-input" id="topupUsername" placeholder="Target username" />
+              </div>
+              <div class="form-row">
+                <label class="form-label">Jumlah Points</label>
+                <input type="number" class="form-input" id="topupAmount" placeholder="e.g. 5000 atau -1000" />
+                <div class="form-note">Positif = tambah, Negatif = kurangi.</div>
+              </div>
+              <div class="form-row-inline">
+                <button class="btn-save" id="topupAddBtn">+ Add Points</button>
+                <button class="btn-danger" id="topupSetBtn">= Set Points</button>
+              </div>
+              <div class="status-ok" id="topupStatus"></div>
+            </div>
+            <div>
+              <div class="form-row">
+                <label class="form-label">Cek Saldo Player</label>
+                <input type="text" class="form-input" id="checkUsername" placeholder="Username" style="margin-bottom:10px;" />
+                <button class="btn-action" id="checkPointsBtn">Cek Saldo</button>
+              </div>
+              <div id="checkResult" style="font-size:13px;color:var(--text);margin-top:12px;padding:14px;background:var(--bg4);border:1px solid var(--border);display:none;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-bar"></div><div class="card-title">Online Players</div><button class="btn-refresh" onclick="loadOnlinePlayers()">↻ Refresh</button></div>
+        <div class="card-body" style="padding:0;">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Username</th><th>User ID</th><th>Points</th><th>Status</th></tr></thead>
+            <tbody id="playersTbody"><tr><td colspan="5" class="tbl-empty">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /players -->
+
+    <!-- ── CONVERT REQUESTS ── -->
+    <div class="admin-page" id="pageConvert">
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-bar"></div>
+          <div class="card-title">Pending Convert Requests</div>
+          <button class="btn-refresh" onclick="loadConvertRequests()">↻ Refresh</button>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <table class="data-table">
+            <thead><tr><th>ID</th><th>Username</th><th>Amount</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+            <tbody id="convertTbody"><tr><td colspan="6" class="tbl-empty">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /convert -->
+
+    <!-- ── LOGO MANAGER ── -->
+    <div class="admin-page" id="pageLogo">
+
+      <div class="card">
+        <div class="card-head"><div class="card-bar"></div><div class="card-title">Current Lobby Logo</div></div>
+        <div class="card-body">
+          <div style="display:grid;grid-template-columns:220px 1fr;gap:24px;align-items:start;">
+            <div>
+              <div class="logo-preview" id="logoPreview">
+                <span class="logo-preview-empty">No logo loaded</span>
+              </div>
+              <div style="font-size:11px;color:var(--dim);text-align:center;" id="logoInfo">—</div>
+            </div>
+            <div>
+              <div class="form-row">
+                <label class="form-label">Upload New Logo</label>
+                <div class="file-drop-zone" id="dropZone" onclick="document.getElementById('logoFileInput').click()">
+                  <div style="font-size:24px;">📁</div>
+                  <div class="file-drop-zone-txt">Click to upload or drag & drop</div>
+                  <div style="font-size:11px;color:var(--dim);margin-top:4px;">PNG, WebP, JPG — Max 5MB</div>
+                </div>
+                <input type="file" id="logoFileInput" accept="image/png,image/webp,image/jpeg" />
+                <div style="font-size:12px;color:var(--dim);">Selected: <span id="logoFileName">None</span></div>
+              </div>
+              <div class="alert" id="logoAlert"></div>
+              <button class="btn-save" id="uploadLogoBtn">Upload Logo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /logo -->
+
+  </div><!-- /admin-content -->
+</div><!-- /admin-app -->
+
+<script>
+// ════ STATE ════
+let adminToken = null;
+let adminUser  = null;
+const SECRET   = null; // dari localStorage setelah login
+
+// ════ INIT ════
+(function init(){
+  const tok = localStorage.getItem('adminToken');
+  const usr = localStorage.getItem('adminUser');
+  if(tok && usr){
+    adminToken = tok;
+    adminUser  = usr;
+    showApp();
+    loadDashboard();
+  }
+})();
+
+// ════ LOGIN ════
+document.getElementById('loginBtn').addEventListener('click', doLogin);
+document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+async function doLogin(){
+  const user = document.getElementById('loginUser').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  const errEl = document.getElementById('loginErr');
+  errEl.textContent = '';
+  if(!user || !pass){ errEl.textContent = 'Username dan password wajib diisi.'; return; }
+  try{
+    const r = await fetch('/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:user,password:pass})});
+    const d = await r.json();
+    if(d.success){
+      adminToken = d.token;
+      adminUser  = d.username;
+      localStorage.setItem('adminToken', d.token);
+      localStorage.setItem('adminUser',  d.username);
+      showApp();
+      loadDashboard();
+    } else {
+      errEl.textContent = '✗ ' + (d.message||'Login gagal');
+    }
+  }catch(e){ errEl.textContent = '✗ Server error: '+e.message; }
+}
+
+function showApp(){
+  document.getElementById('loginWrap').style.display = 'none';
+  document.getElementById('adminApp').classList.add('show');
+  document.getElementById('adminAvatar').textContent = adminUser.charAt(0).toUpperCase();
+  document.getElementById('adminUname').textContent  = adminUser;
+}
+
+document.getElementById('logoutBtn').addEventListener('click',()=>{
+  localStorage.removeItem('adminToken');
+  localStorage.removeItem('adminUser');
+  adminToken = adminUser = null;
+  document.getElementById('adminApp').classList.remove('show');
+  document.getElementById('loginWrap').style.display = '';
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+});
+
+// ════ TAB SWITCH ════
+function switchAdminTab(tab){
+  ['dashboard','gameconfig','roomconfig','players','convert','logo'].forEach(t=>{
+    document.getElementById('tab'+t.charAt(0).toUpperCase()+t.slice(1))?.classList.toggle('active',t===tab);
+    document.getElementById('page'+t.charAt(0).toUpperCase()+t.slice(1))?.classList.toggle('active',t===tab);
+  });
+  if(tab==='dashboard')  loadDashboard();
+  if(tab==='gameconfig') loadGameConfig();
+  if(tab==='roomconfig') loadRoomConfig();
+  if(tab==='players')    loadOnlinePlayers();
+  if(tab==='convert')    loadConvertRequests();
+  if(tab==='logo')       loadCurrentLogo();
+}
+
+// ════ HELPERS ════
+function showStatus(elId, msg, isErr=false){
+  const el = document.getElementById(elId);
+  if(!el) return;
+  el.textContent = msg;
+  el.className   = isErr ? 'status-err' : 'status-ok';
+  setTimeout(()=>{ el.textContent=''; }, 4000);
+}
+
+function showAlert(elId, msg, isErr=false){
+  const el = document.getElementById(elId);
+  if(!el) return;
+  el.textContent = msg;
+  el.className   = 'alert show ' + (isErr?'alert-err':'alert-ok');
+  setTimeout(()=>el.classList.remove('show'), 5000);
+}
+
+function authHeaders(){
+  return { 'Content-Type':'application/json', 'Authorization':'Bearer '+adminToken };
+}
+
+// ════ DASHBOARD ════
+async function loadDashboard(){
+  try{
+    // Load online users
+    const r1 = await fetch('/online_users');
+    const d1 = await r1.json();
+    const users = d1.onlineUsers||[];
+    document.getElementById('dOnline').textContent = users.length;
+
+    // Load room count
+    const r2 = await fetch('/admin/stats', { headers: authHeaders() });
+    if(r2.ok){
+      const d2 = await r2.json();
+      document.getElementById('dGames').textContent    = d2.activeGames   ?? '—';
+      document.getElementById('dRooms').textContent    = d2.openRooms     ?? '—';
+      document.getElementById('dConverts').textContent = d2.pendingConverts?? '—';
+    }
+
+    // Load config
+    const r3 = await fetch('/room-config/get');
+    const d3  = await r3.json();
+    const r4 = await fetch('/entry-fee/get');
+    const d4  = await r4.json();
+    const r5 = await fetch('/join-fee/get');
+    const d5  = await r5.ok ? await r5.json() : {joinFee:2000};
+
+    if(d3.success){
+      const cfg = d3.roomConfig;
+      document.getElementById('cfgFee').textContent        = (d4.currentFee ?? '—').toLocaleString();
+      document.getElementById('cfgRoomPrice').textContent  = cfg.creationPrice.toLocaleString();
+      document.getElementById('cfgJoinFee').textContent    = (d5.joinFee ?? 2000).toLocaleString();
+      document.getElementById('cfgMaxPlayers').textContent = cfg.maxPlayers;
+      document.getElementById('cfgMaxRooms').textContent   = cfg.maxRoomsCount;
+      document.getElementById('cfgMinPlayers').textContent = cfg.minPlayers;
+    }
+
+    // Online users table
+    const tbody = document.getElementById('dashOnlineTbody');
+    if(users.length===0){
+      tbody.innerHTML='<tr><td colspan="4" class="tbl-empty">Tidak ada player online.</td></tr>';
+    } else {
+      tbody.innerHTML = users.map((u,i)=>`
+        <tr>
+          <td style="color:var(--dim);">${i+1}</td>
+          <td style="font-weight:600;">${u.username}</td>
+          <td style="font-family:'Barlow Condensed';color:var(--dim);">#${u.userId}</td>
+          <td><span class="badge badge-green">Online</span></td>
+        </tr>`).join('');
+    }
+  }catch(e){ console.error('Dashboard error:',e); }
+}
+
+// ════ GAME CONFIG ════
+async function loadGameConfig(){
+  try{
+    const r = await fetch('/entry-fee/get');
+    const d = await r.json();
+    document.getElementById('gcEntryFee').value = d.currentFee ?? 3000;
+  }catch(e){}
+}
+
+document.getElementById('saveEntryFeeBtn').addEventListener('click', async ()=>{
+  const fee = parseInt(document.getElementById('gcEntryFee').value);
+  if(isNaN(fee)||fee<0){ showStatus('entryFeeStatus','Masukkan angka valid.',true); return; }
+  const secret = prompt('Admin Secret Key:');
+  if(!secret) return;
+  try{
+    const r = await fetch('/entry-fee/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secretKey:secret,amount:fee})});
+    const d = await r.json();
+    showStatus('entryFeeStatus', d.success ? '✓ Entry fee diperbarui: '+d.newFee+' pts' : '✗ '+d.message, !d.success);
+  }catch(e){ showStatus('entryFeeStatus','✗ Server error',true); }
+});
+
+// ════ ROOM CONFIG ════
+async function loadRoomConfig(){
+  try{
+    const r  = await fetch('/room-config/get');
+    const d  = await r.json();
+    const r2 = await fetch('/join-fee/get');
+    const d2 = r2.ok ? await r2.json() : {joinFee:2000};
+    if(d.success){
+      const cfg = d.roomConfig;
+      document.getElementById('rcCreatePrice').value = cfg.creationPrice;
+      document.getElementById('rcJoinFee').value     = d2.joinFee ?? 2000;
+      document.getElementById('rcMaxPlayers').value  = cfg.maxPlayers;
+      document.getElementById('rcMinPlayers').value  = cfg.minPlayers;
+      document.getElementById('rcMaxRooms').value    = cfg.maxRoomsCount;
+      document.getElementById('rcDurations').value   = cfg.durationOptions.join(',');
+    }
+  }catch(e){}
+}
+
+document.getElementById('saveRoomConfigBtn').addEventListener('click', async ()=>{
+  const secret = prompt('Admin Secret Key:');
+  if(!secret) return;
+
+  const createPrice = parseInt(document.getElementById('rcCreatePrice').value)||3000;
+  const joinFee     = parseInt(document.getElementById('rcJoinFee').value)||2000;
+  const maxP        = parseInt(document.getElementById('rcMaxPlayers').value)||5;
+  const minP        = parseInt(document.getElementById('rcMinPlayers').value)||2;
+  const maxR        = parseInt(document.getElementById('rcMaxRooms').value)||100;
+  const dursRaw     = document.getElementById('rcDurations').value.split(',').map(x=>parseInt(x.trim())).filter(n=>!isNaN(n)&&n>0);
+
+  try{
+    // Save room config
+    const r1 = await fetch('/room-config/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secretKey:secret,creationPrice:createPrice,minPlayers:minP,maxPlayers:maxP,maxRoomsCount:maxR,durationOptions:dursRaw})});
+    const d1 = await r1.json();
+
+    // Save join fee
+    const r2 = await fetch('/join-fee/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secretKey:secret,joinFee})});
+    const d2 = r2.ok ? await r2.json() : {success:false};
+
+    if(d1.success && d2.success){
+      showStatus('roomConfigStatus','✓ Room config & join fee tersimpan!');
+    } else if(d1.success){
+      showStatus('roomConfigStatus','✓ Room config tersimpan. Join fee: '+(d2.message||'gagal'),!d2.success);
+    } else {
+      showStatus('roomConfigStatus','✗ '+d1.message,true);
+    }
+  }catch(e){ showStatus('roomConfigStatus','✗ Server error',true); }
+});
+
+// ════ PLAYERS ════
+async function loadOnlinePlayers(){
+  try{
+    const r = await fetch('/online_users');
+    const d = await r.json();
+    const users = d.onlineUsers||[];
+    const tbody = document.getElementById('playersTbody');
+    if(!users.length){
+      tbody.innerHTML='<tr><td colspan="5" class="tbl-empty">Tidak ada player online.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = users.map((u,i)=>`
+      <tr>
+        <td style="color:var(--dim);">${i+1}</td>
+        <td style="font-weight:600;">${u.username}</td>
+        <td style="font-family:'Barlow Condensed';color:var(--dim);">#${u.userId}</td>
+        <td>—</td>
+        <td><span class="badge badge-green">Online</span></td>
+      </tr>`).join('');
+  }catch(e){}
+}
+
+document.getElementById('topupAddBtn').addEventListener('click', ()=> doTopup('add'));
+document.getElementById('topupSetBtn').addEventListener('click', ()=> doTopup('set'));
+
+async function doTopup(action){
+  const username = document.getElementById('topupUsername').value.trim();
+  const amount   = parseInt(document.getElementById('topupAmount').value);
+  if(!username){ showStatus('topupStatus','Masukkan username.',true); return; }
+  if(isNaN(amount)){ showStatus('topupStatus','Masukkan jumlah valid.',true); return; }
+  const secret = prompt('Admin Secret Key:');
+  if(!secret) return;
+  try{
+    const r = await fetch('/adjust_points',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,amount,secret,action})});
+    const d = await r.json();
+    showStatus('topupStatus', d.success ? `✓ ${username} sekarang: ${d.points} pts` : '✗ '+d.message, !d.success);
+  }catch(e){ showStatus('topupStatus','✗ Server error',true); }
+}
+
+document.getElementById('checkPointsBtn').addEventListener('click', async ()=>{
+  const username = document.getElementById('checkUsername').value.trim();
+  if(!username) return;
+  try{
+    const r = await fetch('/user_points?username='+encodeURIComponent(username));
+    const d = await r.json();
+    const el = document.getElementById('checkResult');
+    el.style.display = 'block';
+    el.innerHTML = d.success
+      ? `<strong style="color:var(--gold);">${username}</strong><br>Points: <strong style="color:var(--gold);">${d.points.toLocaleString()}</strong><br><span style="font-size:11px;color:var(--dim);">User ID: #${d.userId}</span>`
+      : `<span style="color:var(--red);">✗ ${d.message||'User tidak ditemukan'}</span>`;
+  }catch(e){}
+});
+
+// ════ CONVERT REQUESTS ════
+async function loadConvertRequests(){
+  try{
+    const r = await fetch('/convert_list');
+    const d = await r.json();
+    const reqs = d.requests||[];
+    const tbody = document.getElementById('convertTbody');
+    if(!reqs.length){
+      tbody.innerHTML='<tr><td colspan="6" class="tbl-empty">Tidak ada request.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = reqs.map(req=>{
+      const statusBadge = req.status==='pending'
+        ? '<span class="badge badge-gold">Pending</span>'
+        : req.status==='completed'
+          ? '<span class="badge badge-green">Done</span>'
+          : '<span class="badge badge-red">Rejected</span>';
+      const actions = req.status==='pending'
+        ? `<div class="convert-actions">
+             <button class="btn-approve" onclick="processConvert(${req.id},'approve')">✓ Acc</button>
+             <button class="btn-reject"  onclick="processConvert(${req.id},'reject')">✗ Tolak</button>
+           </div>`
+        : '—';
+      return `<tr>
+        <td style="font-family:'Barlow Condensed';color:var(--dim);">#${req.id}</td>
+        <td style="font-weight:600;">${req.username}</td>
+        <td style="color:var(--gold);font-weight:700;">${req.amount.toLocaleString()}</td>
+        <td>${statusBadge}</td>
+        <td style="font-size:11px;color:var(--dim);">${new Date(req.createdAt).toLocaleString()}</td>
+        <td>${actions}</td>
+      </tr>`;
+    }).join('');
+  }catch(e){}
+}
+
+async function processConvert(id, action){
+  try{
+    const endpoint = action==='approve' ? `/acc?id_request=${id}` : `/reject_convert?id_request=${id}`;
+    const r = await fetch(endpoint);
+    const d = await r.json();
+    if(d.success){ loadConvertRequests(); }
+    else { alert('Gagal: '+(d.message||'error')); }
+  }catch(e){ alert('Server error'); }
+}
+
+// ════ LOGO MANAGER ════
+async function loadCurrentLogo(){
+  try{
+    const r = await fetch('/get-lobby-logo');
+    const d = await r.json();
+    if(d.success && d.logoUrl){
+      const prev = document.getElementById('logoPreview');
+      prev.innerHTML = `<img src="${d.logoUrl}?t=${Date.now()}" alt="Logo">`;
+      document.getElementById('logoInfo').textContent = (d.logoName||'logo') + ' — Last: '+(d.lastUpdated||'—');
+    }
+  }catch(e){}
+}
+
+// File input
+const logoFileInput = document.getElementById('logoFileInput');
+const dropZone      = document.getElementById('dropZone');
+
+logoFileInput.addEventListener('change', e=>{
+  const f = e.target.files[0];
+  if(f) previewLogoFile(f);
+});
+
+dropZone.addEventListener('dragover', e=>{ e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', ()=> dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e=>{
+  e.preventDefault(); dropZone.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if(f){ logoFileInput.files = e.dataTransfer.files; previewLogoFile(f); }
+});
+
+function previewLogoFile(f){
+  document.getElementById('logoFileName').textContent = f.name + ` (${(f.size/1024/1024).toFixed(2)}MB)`;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const prev = document.getElementById('logoPreview');
+    prev.innerHTML = `<img src="${ev.target.result}" alt="Preview">`;
+  };
+  reader.readAsDataURL(f);
+}
+
+document.getElementById('uploadLogoBtn').addEventListener('click', async ()=>{
+  const f = logoFileInput.files[0];
+  if(!f){ showAlert('logoAlert','Pilih file terlebih dahulu.',true); return; }
+  if(f.size > 5*1024*1024){ showAlert('logoAlert','File terlalu besar (max 5MB).',true); return; }
+  if(!adminToken){ showAlert('logoAlert','Session expired. Login ulang.',true); return; }
+
+  const fd = new FormData();
+  fd.append('logo', f);
+  fd.append('token', adminToken);
+
+  try{
+    const r = await fetch('/admin/upload-logo',{method:'POST',body:fd});
+    const d = await r.json();
+    if(d.success){
+      showAlert('logoAlert','✓ Logo berhasil diupload!');
+      logoFileInput.value='';
+      document.getElementById('logoFileName').textContent='None';
+      setTimeout(loadCurrentLogo, 800);
+    } else {
+      showAlert('logoAlert','✗ '+(d.message||'Upload gagal'),true);
+    }
+  }catch(e){ showAlert('logoAlert','✗ Server error: '+e.message,true); }
+});
+
+// Auto-load on init if already logged in
+</script>
+</body>
+</html>
